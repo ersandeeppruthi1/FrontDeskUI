@@ -1,103 +1,70 @@
+
 <!DOCTYPE html>
 <html lang="en">
-
 <head runat="server">
-	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Estimate Bill</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-	<script>
-		let classMap = [];
-		var apiURL = "https://dbsit2.vsservices.in/";
-	</script>
+    <script>
+        let classMap = [];
+        var apiURL = "https://dbsit2.vsservices.in/";
+        //var apiURL = "";
+    </script>
 
-	<link href="https://apisit.vsservices.in/css/Default/bootstrap.min.css" rel="stylesheet" />
-	<script src="https://apisit.vsservices.in/css/Default/jquery.min.js"></script>
-	<script src="https://apisit.vsservices.in/css/Default/moment.min.js"></script>
-	<link href="https://apisit.vsservices.in/css/Default/font-awesome-all.min.css" rel="stylesheet" />
+    <link href="https://apisit.vsservices.in/css/Default/bootstrap.min.css" rel="stylesheet" />
+    <script src="https://apisit.vsservices.in/css/Default/jquery.min.js"></script>
+    <script src="https://apisit.vsservices.in/css/Default/moment.min.js"></script>
+    <link href="https://apisit.vsservices.in/css/Default/font-awesome-all.min.css" rel="stylesheet" />
 
-	<script src="https://apisit.vsservices.in/css/Default/bootstrap.bundle.min.js"></script>
-	<link href="https://apisit.vsservices.in/css/app.css?id=081220258" rel="stylesheet" />
+    <script src="https://apisit.vsservices.in/css/Default/bootstrap.bundle.min.js"></script>
+    <link href="https://apisit.vsservices.in/css/app.css?id=081220258" rel="stylesheet" />
 
-	<script src="https://apisit.vsservices.in/JS/utility.js?id=081220258"></script>
-	<script src="https://apisit.vsservices.in/JS/entityPage.js?id=081220258" type="module"></script>
-	<script src="https://apisit.vsservices.in/JS/controls.js?id=081220258" type="module"></script>
-	<script src="https://apisit.vsservices.in/JS/listcontrols.js?id=081220258" type="module"></script>
-	<script src="https://apisit.vsservices.in/JS/formHandler.js?id=081220258" type="module"></script>
-	<script src="https://apisit.vsservices.in/JS/pageLoader.js?id=081220258" type="module"></script>
-	<script src="https://apisit.vsservices.in/JS/Master/DBHandler.js?id=081220258" type="module"></script>
-	<script src="https://apisit.vsservices.in/JS/VastuBill/VastuBillPDFExporter.js?id=081220258"></script>
+    <script src="https://apisit.vsservices.in/JS/utility.js?id=081220258"></script>
+    <script src="https://apisit.vsservices.in/JS/entityPage.js?id=081220258" type="module"></script>
+    <script src="https://apisit.vsservices.in/JS/controls.js?id=081220258" type="module"></script>
+    <script src="https://apisit.vsservices.in/JS/listcontrols.js?id=081220258" type="module"></script>
+    <script src="https://apisit.vsservices.in/JS/formHandler.js?id=081220258" type="module"></script>
+    <script src="https://apisit.vsservices.in/JS/pageLoader.js?id=081220258" type="module"></script>
+    <script src="https://apisit.vsservices.in/JS/Master/DBHandler.js?id=081220258" type="module"></script>
+    <script src="https://apisit.vsservices.in/JS/VastuBill/VastuBillPDFExporter.js?id=081220258"></script>
 
-	<link href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css" rel="stylesheet" />
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://apisit.vsservices.in/css/Default/popper.min.js"></script>
+    <script src="https://apisit.vsservices.in/css/Default/bootstrap.min.js"></script>
+    <link href="https://apisit.vsservices.in/css/Default/simple-line-icons.min.css" rel="stylesheet" />
 
-	<style>
-		.estimate-container {
-			padding-left: 0;
-			padding-right: 0;
-		}
+    <script src="https://apisit.vsservices.in/css/Default/dayjs.js"></script>
 
-		.estimate-form {
-			padding-left: 20px;
-			padding-right: 20px;
-		}
+    <script src="https://cdn.jsdelivr.net/npm/dayjs"></script>
+    <link href="https://apisit.vsservices.in/css/Default/font-awesome-all.min.css" rel="stylesheet" />
 
-		.estimate-title {
-			margin-top: 0 !important;
-		}
+    <script src="https://apisit.vsservices.in/css/Default/pdfmake.min.js"></script>
+    <script src="https://apisit.vsservices.in/css/Default/vfs_fonts.js"></script>
 
-		.inline-select {
-			width: auto;
-		}
+    <script src="https://apisit.vsservices.in/css/Default/xlsx.full.min.js"></script>
+    <script src="https://apisit.vsservices.in/css/Default/moment.min.js"></script>
 
-		.plus-btn {
-			margin-left: 3px;
-		}
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.11.4/jquery-ui.min.js"></script>
 
-		.estimate-modal {
-			padding-top: 35px;
-		}
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.12.0/jquery-ui.css"
+          crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-		.estimate-table-section {
-			padding-left: 2px;
-			padding-right: 2px;
-		}
-
-		.estimate-header-row {
-			border: 1px solid black;
-		}
-
-		.estimate-header-cell {
-			padding: 8px;
-			text-align: center;
-		}
-
-		.align-right {
-			text-align: right;
-		}
-
-		.align-center {
-			text-align: center;
-		}
-
-		.align-left {
-			text-align: left;
-		}
-
-		.footer-input {
-			text-align: right;
-		}
-
-		.invoice-input {
-			width: 200px;
-		}
-	</style>
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-base/styles/bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-grids/styles/bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-buttons/styles/bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-popups/styles/bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-richtexteditor/styles/bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-navigations/styles/bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-dropdowns/styles/bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-lists/styles/bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-inputs/styles/bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-calendars/styles/bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-notifications/styles/bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-splitbuttons/styles/bootstrap5.css" rel="stylesheet">
+    <script src="https://cdn.syncfusion.com/ej2/32.1.19/dist/ej2.min.js" type="text/javascript"></script>
+    <script src="https://cdn.syncfusion.com/ej2/syncfusion-helper.js" type="text/javascript"></script>
 </head>
-
 <body>
-	<div class="container estimate-container">
+<div class="container estimate-container">
 		<div class="form estimate-form">
 			
 
@@ -112,8 +79,7 @@
 
 			<div class="btn-group" role="group" id="toggleGroup">
 				<button type="button" class="btn btn-outline-primary toggle-btn" data-target="itemSection">Item</button>
-				<button type="button" class="btn btn-outline-primary toggle-btn"
-					data-target="packagingSlipSection">Packaging Slip</button>
+				<button type="button" class="btn btn-outline-primary toggle-btn" data-target="packagingSlipSection">Packaging Slip</button>
 			</div>
 
 			<div id="itemSection" class="toggle-section">
@@ -127,12 +93,12 @@
 
 				<div class="mb-3">
 					<label for="itemQuantity" class="form-label"><b>Quantity:</b></label>
-					<input type="number" id="itemQuantity" class="form-control" />
+					<input type="number" id="itemQuantity" class="form-control">
 				</div>
 
 				<div class="mb-3">
 					<label for="itemPrice" class="form-label"><b>Price:</b></label>
-					<input type="number" id="itemPrice" class="form-control" />
+					<input type="number" id="itemPrice" class="form-control">
 				</div>
 			</div>
 
@@ -156,8 +122,7 @@
 
 
 			<button class="btn btn-primary" id="addToSummary" onclick="addToSummaryClick()">Add</button>
-			<div class="modal fade estimate-modal" id="addCustomerModal" tabindex="-1" aria-labelledby="addCustomerModalLabel"
-				aria-hidden="true">
+			<div class="modal fade estimate-modal" id="addCustomerModal" tabindex="-1" aria-labelledby="addCustomerModalLabel" aria-hidden="true">
 				<div class="modal-dialog">
 					<div class="modal-content">
 						<div class="modal-header">
@@ -168,22 +133,21 @@
 							<form id="addCustomerForm">
 								<div class="mb-3">
 									<label for="customerName" class="form-label">Customer Name</label>
-									<input type="text" id="customerName" class="form-control" required>
+									<input type="text" id="customerName" class="form-control" required="">
 								</div>
 								<div class="mb-3">
 									<label for="customerPhone" class="form-label">Phone Number</label>
-									<input type="text" id="customerPhone" class="form-control" required>
+									<input type="text" id="customerPhone" class="form-control" required="">
 								</div>
 								<div class="mb-3">
 									<label for="customerAddress" class="form-label">Address</label>
-									<textarea id="customerAddress" class="form-control" rows="3" required></textarea>
+									<textarea id="customerAddress" class="form-control" rows="3" required=""></textarea>
 								</div>
 							</form>
 						</div>
 						<div class="modal-footer">
 							<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-							<button type="button" class="btn btn-primary" id="saveCustomer"
-								onclick="saveCustomer()">Save</button>
+							<button type="button" class="btn btn-primary" id="saveCustomer" onclick="saveCustomer()">Save</button>
 						</div>
 					</div>
 				</div>
@@ -200,11 +164,11 @@
 							<form id="addItemForm">
 								<div class="mb-3">
 									<label for="itemName" class="form-label">Item Name</label>
-									<input type="text" id="itemName" class="form-control" required>
+									<input type="text" id="itemName" class="form-control" required="">
 								</div>
 								<div class="mb-3">
 									<label for="price" class="form-label">Price</label>
-									<input type="number" id="price" class="form-control" required>
+									<input type="number" id="price" class="form-control" required="">
 								</div>
 							</form>
 						</div>
@@ -280,108 +244,132 @@
 		};
 
 		
-function initializeSelect2(selector, placeholder){
- const control=$(selector);
- if(!control.length)return;
- if(control.data('select2')) control.select2('destroy');
- control.select2({width:'100%',placeholder:placeholder,allowClear:true,dropdownAutoWidth:true});
- control.next('.select2-container').find('.select2-selection__arrow').off('mousedown.forceopen').on('mousedown.forceopen',function(e){e.preventDefault();control.select2('open');});
+function initializeSyncfusionDropdown(selector, placeholder) {
+    const element = document.querySelector(selector);
+
+    if (!element) return null;
+
+    // Destroy existing instance
+    if (element.ej2_instances && element.ej2_instances.length) {
+        element.ej2_instances[0].destroy();
+    }
+
+    const dropdown = new ej.dropdowns.DropDownList({
+        placeholder: placeholder,
+        allowFiltering: true,
+        filterType: "Contains",
+        popupHeight: "300px",
+        width: "100%"
+    });
+
+    dropdown.appendTo(selector);
+
+    return dropdown;
 }
 
-async function loadItemsIntoDropdown() {
-			try {
-				itemArray = await StaticDBHandler.fetchEntityRecord("billingitem", "id,name,price", "", false);
+const select = $("#itemSelect");
+select.empty();
 
-				itemArray.sort((a, b) => a.name.localeCompare(b.name));
+select.append('<option value="">Select an item</option>');
 
-				$('#itemSelect').empty().append('<option value="">Select an item</option>');
-				itemArray.forEach(item => {
-					$('#itemSelect').append(new Option(item.name, item.id));
-				});
+itemArray.forEach(item => {
+    select.append(
+        `<option value="${item.id}">${item.name}</option>`
+    );
+});
 
-				initializeSelect2('#itemSelect','Select Item');
+itemDropdown = initializeSyncfusionDropdown(
+    "#itemSelect",
+    "Select Item"
+);
 
-				$('#itemSelect').on('change', function () {
-					const selectedItemId = $(this).val();
+itemDropdown.change = function (args) {
 
-					if (selectedItemId) {
-						const selectedItem = itemArray.find(item => item.id === selectedItemId);
-						if (selectedItem) {
-							$('#itemPrice').val(parseFloat(selectedItem.price).toFixed(2));
-						}
-					} else {
-						$('#itemPrice').val('');
-					}
-				});
+    const id = args.value;
 
-			} catch (error) {
-				console.error("Error loading items:", error);
-			}
-		}
+    const selected = itemArray.find(x => String(x.id) === String(id));
 
-		function loadPackagingSlipIntoDropdown(filterCondition = "") {
-			let filterQuery = "";
+    if (selected) {
+        $("#itemPrice").val(parseFloat(selected.price).toFixed(2));
+    } else {
+        $("#itemPrice").val("");
+    }
+};
 
-			const today = new Date();
-			if (filterCondition === "lastTwoDays") {
-				const twoDaysAgo = new Date(today);
-				twoDaysAgo.setDate(today.getDate() - 2);
-				filterQuery = `slidate >= '${twoDaysAgo.toISOString().split('T')[0]}'`;
-			} else if (filterCondition === "lastSevenDays") {
-				const sevenDaysAgo = new Date(today);
-				sevenDaysAgo.setDate(today.getDate() - 7);
-				filterQuery = `slidate >= '${sevenDaysAgo.toISOString().split('T')[0]}'`;
-			} else if (filterCondition === "all") {
-				filterQuery = "";
-			}
+		async function loadPackagingSlipIntoDropdown(filterCondition = "") {
 
-			loadFreshDropdown(
-				"packagingSlip",
-				"id",
-				"packagingnumber,packagingcreatedby",
-				"packagingitemdetail",
-				"id,packagingnumber,packagingcreatedby",
-				"packagingnumber",
-				"desc",
-				filterQuery
-			).then(() => {
-				initializeSelect2('#packagingSlip','Select Packaging Slip');
-			}).catch(error => {
-				console.error("Error loading packaging slips:", error);
-			});
-		}
+    let filterQuery = "";
 
-		function loadCustomersIntoDropdown() {
-			DropDownHelper.loadDropdown(
-				"customerSelect",
-				"id",
-				"name",
-				"billingcustomer",
-				"id,name",
-				"name",
-				"asc",
-				""
-			).then(() => {
-				initializeSelect2('#customerSelect','Select Customer');
-				const cashOption = $("#customerSelect option").filter(function () {
-					return $(this).text().trim().toLowerCase() === "cash / paytm";
-				});
+    const today = new Date();
 
-				if (cashOption.length > 0) {
-					cashOption.prop("selected", true);
-					$('#customerSelect').trigger('change');
-				}
-			});
-		}
+    if (filterCondition === "lastTwoDays") {
+
+        const twoDaysAgo = new Date(today);
+        twoDaysAgo.setDate(today.getDate() - 2);
+
+        filterQuery = `slidate >= '${twoDaysAgo.toISOString().split("T")[0]}'`;
+
+    } else if (filterCondition === "lastSevenDays") {
+
+        const sevenDaysAgo = new Date(today);
+        sevenDaysAgo.setDate(today.getDate() - 7);
+
+        filterQuery = `slidate >= '${sevenDaysAgo.toISOString().split("T")[0]}'`;
+    }
+
+    await loadFreshDropdown(
+        "packagingSlip",
+        "id",
+        "packagingnumber,packagingcreatedby",
+        "packagingitemdetail",
+        "id,packagingnumber,packagingcreatedby",
+        "packagingnumber",
+        "desc",
+        filterQuery
+    );
+
+    packagingSlipDropdown = initializeSyncfusionDropdown(
+    "#packagingSlip",
+    "Select Packaging Slip"
+);
+}
+
+		async function loadCustomersIntoDropdown() {
+
+    await DropDownHelper.loadDropdown(
+        "customerSelect",
+        "id",
+        "name",
+        "billingcustomer",
+        "id,name",
+        "name",
+        "asc",
+        ""
+    );
+
+    customerDropdown = initializeSyncfusionDropdown(
+    "#customerSelect",
+    "Select Customer"
+);
+
+    const cashOption = $("#customerSelect option").filter(function () {
+        return $(this).text().trim().toLowerCase() === "cash / paytm";
+    });
+
+    if (cashOption.length) {
+        cashOption.prop("selected", true);
+        customerDropdown.value = cashOption.val();
+    }
+}
 
 		function addItem() {
-			const itemName = $('#itemSelect option:selected').text();
-			const itemId = $('#itemSelect').val();
+			const itemName = itemDropdown.text;
+			const itemId = itemDropdown.value;
 			const price = parseFloat($('#itemPrice').val()) || 0;
 			const quantity = parseFloat($('#itemQuantity').val()) || 0;
 			const totalPrice = price * quantity;
-			const customerId = $('#customerSelect').val();
-			const customerName = $('#customerSelect option:selected').text();
+			const customerId = customerDropdown.value;
+			const customerName = customerDropdown.text;
 
 			if (!customerId || !itemId || !price || !quantity) {
 				alert('Please fill all fields correctly before adding.');
@@ -403,7 +391,7 @@ async function loadItemsIntoDropdown() {
 			renderTable();
 			updateTotals();
 
-			$('#itemSelect').val('').trigger('change');
+			itemDropdown.value = null;
 			$('#itemQuantity').val('');
 			$('#itemPrice').val('');
 			updateTotals();
@@ -497,11 +485,11 @@ async function loadItemsIntoDropdown() {
 						renderTable();
 						updateTotals();
 						console.log(`Packaging slip "${packagingSlip}" added successfully.`);
-						$('#itemSelect').val('').trigger('change');
+						itemDropdown.value = null;
 						$('#itemQuantity').val('');
 						$('#itemPrice').val('');
 						submitDataToServer();
-						$('#packagingSlip').val(null).trigger('change');
+						packagingSlipDropdown.value = null;
 						document.querySelector('.toggle-btn[data-target="itemSection"]').click();
 
 					} else {
@@ -834,10 +822,10 @@ async function loadItemsIntoDropdown() {
 
 			if (cashOption.length > 0) {
 				cashOption.prop("selected", true);
-				$('#customerSelect').trigger('change');
+				customerDropdown.dataBind();
 			}
 
-			$('#itemSelect').val('').trigger('change');
+			itemDropdown.value = null;
 			$('#itemQuantity').val('');
 			$('#itemPrice').val('');
 
@@ -892,7 +880,7 @@ async function loadItemsIntoDropdown() {
 		function submitDataToServer(itemIndex) {
 			try {
 				if (!invoiceData.customerId) {
-					const customerId = $('#customerSelect').val();
+					const customerId = customerDropdown.value;
 					const customerName = $('#customerSelect option:selected').text();
 					if (!customerId) {
 						alert('Please fill all fields correctly before adding.');
@@ -918,7 +906,7 @@ async function loadItemsIntoDropdown() {
 					const dd = String(today.getDate()).padStart(2, '0');
 
 					formData["invoicedate"] = `${yyyy}-${mm}-${dd}`;
-					invoiceData.invoicedate = formData["slipdate"];
+					invoiceData.invoicinvoiceData.invoicedate = formData["invoicedate"];edate = formData["slipdate"];
 
 				}
 				const addButton = document.getElementById('addToSummary');
@@ -1037,7 +1025,8 @@ async function loadItemsIntoDropdown() {
 					$('#invoiceHeading').removeClass('d-none');
 
 
-					$('#customerSelect').val(invoice.customerid).trigger('change');
+					customerDropdown.value = invoice.customerid;
+					customerDropdown.dataBind();
 
 					invoiceData.invoiceId = invoiceId;
 					invoiceData.customerId = invoice.customerid;
@@ -1114,7 +1103,10 @@ async function loadItemsIntoDropdown() {
 				filterQuery
 			)
 				.then(() => {
-					initializeSelect2('#packagingSlip','Select Packaging Slip');
+					packagingSlipDropdown = initializeSyncfusionDropdown(
+    "#packagingSlip",
+    "Select Packaging Slip"
+);
 				})
 				.catch(error => {
 					console.error("Error loading packaging slips:", error);
@@ -1393,15 +1385,26 @@ async function loadItemsIntoDropdown() {
 
 
 
-		function onDomLoaded() {
-			toggleTableSectionVisibility();
-			loadCustomersIntoDropdown();
-			loadItemsIntoDropdown();
-			loadPackagingSlipIntoDropdown();
-			populatetab();
-			popuplateInEditMode();
-			attachDoubleClickHandlers();
-		}
+		async function onDomLoaded() {
+
+    toggleTableSectionVisibility();
+
+    await loadCustomersIntoDropdown();
+
+    await loadItemsIntoDropdown();
+
+    await loadPackagingSlipIntoDropdown();
+
+    populatetab();
+
+    popuplateInEditMode();
+
+    attachDoubleClickHandlers();
+}
+
+$(document).ready(async function () {
+    await onDomLoaded();
+});
 
 
 		$(document).ready(function () {
@@ -1410,9 +1413,5 @@ async function loadItemsIntoDropdown() {
 
 
 	</script>
-</body>
 
-</html>
-
-
-
+</body></html>
