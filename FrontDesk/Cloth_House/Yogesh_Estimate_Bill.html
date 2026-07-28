@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head runat="server">
@@ -267,35 +266,6 @@ function initializeSyncfusionDropdown(selector, placeholder) {
     return dropdown;
 }
 
-const select = $("#itemSelect");
-select.empty();
-
-select.append('<option value="">Select an item</option>');
-
-itemArray.forEach(item => {
-    select.append(
-        `<option value="${item.id}">${item.name}</option>`
-    );
-});
-
-itemDropdown = initializeSyncfusionDropdown(
-    "#itemSelect",
-    "Select Item"
-);
-
-itemDropdown.change = function (args) {
-
-    const id = args.value;
-
-    const selected = itemArray.find(x => String(x.id) === String(id));
-
-    if (selected) {
-        $("#itemPrice").val(parseFloat(selected.price).toFixed(2));
-    } else {
-        $("#itemPrice").val("");
-    }
-};
-
 		async function loadPackagingSlipIntoDropdown(filterCondition = "") {
 
     let filterQuery = "";
@@ -360,6 +330,35 @@ itemDropdown.change = function (args) {
         cashOption.prop("selected", true);
         customerDropdown.value = cashOption.val();
     }
+}
+
+let itemDropdown, customerDropdown, packagingSlipDropdown;
+
+async function loadItemsIntoDropdown() {
+    itemArray = await DBHandler.fetchEntityRecords(
+        'billingitem',
+        'id,name,price',
+        'name',
+        'asc'
+    ) || [];
+
+    const select = $("#itemSelect");
+    select.empty();
+    select.append('<option value="">Select an item</option>');
+    itemArray.forEach(item => {
+        select.append(`<option value="${item.id}">${item.name}</option>`);
+    });
+
+    itemDropdown = initializeSyncfusionDropdown("#itemSelect", "Select Item");
+    itemDropdown.change = function (args) {
+        const id = args.value;
+        const selected = itemArray.find(x => String(x.id) === String(id));
+        if (selected) {
+            $("#itemPrice").val(parseFloat(selected.price).toFixed(2));
+        } else {
+            $("#itemPrice").val("");
+        }
+    };
 }
 
 		function addItem() {
@@ -1407,9 +1406,6 @@ $(document).ready(async function () {
 });
 
 
-		$(document).ready(function () {
-			onDomLoaded();
-		});
 
 
 	</script>
