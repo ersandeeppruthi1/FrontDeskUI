@@ -1,104 +1,111 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dental Patient Form</title>
-    
+
     <script>
         let classMap = [];
         var apiURL = "https://dbsit2.vsservices.in/";
     </script>
-    
+
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-base/styles/bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-dropdowns/styles/bootstrap5.css" rel="stylesheet">
+    <script src="https://cdn.syncfusion.com/ej2/32.1.19/dist/ej2.min.js"></script>
+
     <link href="https://apisit.vsservices.in/css/Default/bootstrap.min.css" rel="stylesheet" />
     <link href="https://apisit.vsservices.in/css/Default/font-awesome-all.min.css" rel="stylesheet" />
     <link href="https://apisit.vsservices.in/css/app.css?id=081220258" rel="stylesheet" />
-    
+
     <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-base/styles/bootstrap5.css" rel="stylesheet">
-<link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-dropdowns/styles/bootstrap5.css" rel="stylesheet">
-<script src="https://cdn.syncfusion.com/ej2/32.1.19/dist/ej2.min.js"></script>
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-dropdowns/styles/bootstrap5.css" rel="stylesheet">
+    <script src="https://cdn.syncfusion.com/ej2/32.1.19/dist/ej2.min.js"></script>
     <script src="https://apisit.vsservices.in/css/Default/jquery.min.js"></script>
     <script src="https://apisit.vsservices.in/css/Default/jquery-ui.min.js"></script>
     <script src="https://apisit.vsservices.in/css/Default/bootstrap.bundle.min.js"></script>
     <script src="https://apisit.vsservices.in/JS/utility.js?id=081220258"></script>
     <script src="https://apisit.vsservices.in/JS/entityPage.js?id=081220258" type="module"></script>
     <script src="https://apisit.vsservices.in/JS/Master/DBHandler.js?id=081220258" type="module"></script>
-    
+
     <style>
         body {
             background-color: #f5f7fa;
         }
-        
+
         .patientContainer {
             background: white;
             border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
             padding: 30px;
         }
-        
+
         h2 {
             color: #1b6ca8;
             font-weight: 700;
             margin-bottom: 30px;
         }
-        
+
         .nav-tabs .nav-link {
             color: #495057;
             border: none;
             border-bottom: 3px solid transparent;
             transition: all 0.3s;
         }
-        
+
         .nav-tabs .nav-link:hover {
             color: #1b6ca8;
             border-bottom-color: #1b6ca8;
         }
-        
+
         .nav-tabs .nav-link.active {
             color: #1b6ca8;
             background-color: transparent;
             border-bottom-color: #1b6ca8;
             font-weight: 600;
         }
-        
+
         label {
             font-weight: 500;
             color: #333;
             margin-bottom: 8px;
         }
-        
-        .form-control, .form-select {
+
+        .form-control,
+        .form-select {
             border: 1px solid #ddd;
             border-radius: 6px;
             padding: 10px 12px;
         }
-        
-        .form-control:focus, .form-select:focus {
+
+        .form-control:focus,
+        .form-select:focus {
             border-color: #1b6ca8;
             box-shadow: 0 0 0 0.2rem rgba(27, 108, 168, 0.25);
         }
-        
+
         .border.rounded {
             border: 1px solid #ddd !important;
             border-radius: 6px !important;
             background-color: #fafbfc;
         }
-        
+
         .form-check-label {
             margin-bottom: 0;
             cursor: pointer;
         }
-        
+
         .form-check {
             padding-left: 0;
             margin-bottom: 10px;
         }
-        
+
         .form-check-input {
             margin-right: 8px;
             cursor: pointer;
         }
-        
+
         .btn-primary {
             background-color: #1b6ca8;
             border-color: #1b6ca8;
@@ -106,46 +113,46 @@
             border-radius: 6px;
             padding: 10px 20px;
         }
-        
+
         .btn-primary:hover {
             background-color: #154a7f;
             border-color: #154a7f;
         }
-        
+
         .modal-header {
             background-color: #1b6ca8;
             color: white;
         }
-        
+
         .modal-header .btn-close {
             filter: brightness(0) invert(1);
         }
-        
+
         .table {
             margin-top: 20px;
         }
-        
+
         .table th {
             background-color: #f0f4fa;
             color: #333;
             font-weight: 600;
             border-bottom: 2px solid #ddd;
         }
-        
+
         .table td {
             vertical-align: middle;
             color: #555;
         }
-        
+
         .btn-sm {
             padding: 5px 10px;
             font-size: 12px;
         }
-        
+
         .date-container input {
             padding-right: 40px;
         }
-        
+
         .date-icon {
             color: #1b6ca8;
             cursor: pointer;
@@ -157,25 +164,28 @@
             padding: 5px;
             transition: all 0.2s ease;
         }
+
         .date-icon:hover {
             color: #154a7f;
             transform: scale(1.1);
         }
+
         /* Ensure datepicker calendar appears on top */
         .ui-datepicker {
             z-index: 1050 !important;
         }
+
         .ui-widget-overlay {
             z-index: 1040 !important;
         }
-        
+
         textarea {
             border: 1px solid #ddd;
             border-radius: 6px;
             padding: 10px 12px;
             font-family: inherit;
         }
-        
+
         textarea:focus {
             border-color: #1b6ca8;
             box-shadow: 0 0 0 0.2rem rgba(27, 108, 168, 0.25);
@@ -183,24 +193,30 @@
         }
     </style>
 </head>
+
 <body>
     <div class="container mt-4 patientContainer">
-        
+
         <ul class="nav nav-tabs" id="patientTabs" role="tablist">
             <li class="nav-item" role="presentation">
-                <button class="nav-link active" id="personal-tab" data-bs-toggle="tab" data-bs-target="#personal" type="button" role="tab">Personal Information</button>
+                <button class="nav-link active" id="personal-tab" data-bs-toggle="tab" data-bs-target="#personal"
+                    type="button" role="tab">Personal Information</button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link" id="medical-tab" data-bs-toggle="tab" data-bs-target="#medical" type="button" role="tab">Medical Information</button>
+                <button class="nav-link" id="medical-tab" data-bs-toggle="tab" data-bs-target="#medical" type="button"
+                    role="tab">Medical Information</button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link" id="tooth-tab" data-bs-toggle="tab" data-bs-target="#tooth" type="button" role="tab">Tooth Deficiency Details</button>
+                <button class="nav-link" id="tooth-tab" data-bs-toggle="tab" data-bs-target="#tooth" type="button"
+                    role="tab">Tooth Deficiency Details</button>
             </li>
             <li class="nav-item" role="presentation" id="liTreatment">
-                <button class="nav-link" id="treatment-tab" data-bs-toggle="tab" data-bs-target="#treatment" type="button" role="tab">Treatments</button>
+                <button class="nav-link" id="treatment-tab" data-bs-toggle="tab" data-bs-target="#treatment"
+                    type="button" role="tab">Treatments</button>
             </li>
             <li class="nav-item" role="presentation" id="liFiles">
-                <button class="nav-link" id="files-tab" data-bs-toggle="tab" data-bs-target="#files" type="button" role="tab">Files</button>
+                <button class="nav-link" id="files-tab" data-bs-toggle="tab" data-bs-target="#files" type="button"
+                    role="tab">Files</button>
             </li>
         </ul>
         <div class="tab-content mt-3" id="patientTabsContent">
@@ -245,13 +261,15 @@
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label>Have you ever been hospitalized for a major operation or illness?</label>
-                            <select class="form-select" id="hospitalizationSelect" onchange="toggleSpecifyField(this, 'hospitalizationReason')"
-                                    dbColumnName="hospitalized">
+                            <select class="form-select" id="hospitalizationSelect"
+                                onchange="toggleSpecifyField(this, 'hospitalizationReason')"
+                                dbColumnName="hospitalized">
                                 <option>No</option>
                                 <option>Yes</option>
                             </select>
-                            <input type="text" class="form-control mt-2" id="hospitalizationReason" placeholder="Specify reason" style="display:none;"
-                                   dbColumnName="hospitalizationreasonother">
+                            <input type="text" class="form-control mt-2" id="hospitalizationReason"
+                                placeholder="Specify reason" style="display:none;"
+                                dbColumnName="hospitalizationreasonother">
                         </div>
                         <div class="col-md-6 mb-3">
                             <label>Have you ever donated blood?</label>
@@ -261,7 +279,8 @@
                             </select>
                         </div>
                         <div class="col-md-6 mb-3">
-                            <label>Have you ever experienced difficulty in stopping bleeding after a tooth extraction or injury?</label>
+                            <label>Have you ever experienced difficulty in stopping bleeding after a tooth extraction or
+                                injury?</label>
                             <select class="form-select" id="bleedingSelect" dbColumnName="excessbleeding">
                                 <option>No</option>
                                 <option>Yes</option>
@@ -276,13 +295,13 @@
                         </div>
                         <div class="col-md-6 mb-3">
                             <label>Are you currently taking any medications?</label>
-                            <select class="form-select" id="medicationsSelect" onchange="toggleSpecifyField(this, 'medicationDetail')"
-                                    dbColumnName="medications">
+                            <select class="form-select" id="medicationsSelect"
+                                onchange="toggleSpecifyField(this, 'medicationDetail')" dbColumnName="medications">
                                 <option>No</option>
                                 <option>Yes</option>
                             </select>
-                            <input type="text" class="form-control mt-2" id="medicationDetail" placeholder="Specify medication" style="display:none;"
-                                   dbColumnName="medicationsyes">
+                            <input type="text" class="form-control mt-2" id="medicationDetail"
+                                placeholder="Specify medication" style="display:none;" dbColumnName="medicationsyes">
                         </div>
                         <div class="col-md-6 mb-3">
                             <label>Are you allergic to penicillin or other medications?</label>
@@ -293,12 +312,14 @@
                         </div>
                         <div class="col-md-6 mb-3">
                             <label>Female applicants: Are you pregnant?</label>
-                            <select class="form-select" id="pregnancySelect" onchange="toggleSpecifyField(this, 'pregnancyDetail')" dbColumnName="pregnant">
+                            <select class="form-select" id="pregnancySelect"
+                                onchange="toggleSpecifyField(this, 'pregnancyDetail')" dbColumnName="pregnant">
                                 <option>No</option>
                                 <option>Yes</option>
                             </select>
-                            <input type="text" class="form-control mt-2" id="pregnancyDetail" placeholder="Specify remaining time until delivery"
-                                   style="display:none;" dbColumnName="pregnantother">
+                            <input type="text" class="form-control mt-2" id="pregnancyDetail"
+                                placeholder="Specify remaining time until delivery" style="display:none;"
+                                dbColumnName="pregnantother">
                         </div>
                         <div class="col-md-6 mb-3">
                             <label>Have you ever received a tetanus injection?</label>
@@ -309,63 +330,77 @@
                         </div>
                         <!-- Medical Conditions -->
                         <div class="col-md-12 mb-3">
-                            <label class="fw-bold">Has your doctor informed you or are you aware of having any of the following medical conditions?</label>
+                            <label class="fw-bold">Has your doctor informed you or are you aware of having any of the
+                                following medical conditions?</label>
                             <div class="row border rounded p-3">
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="diabetes" value="Diabetes" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox" id="diabetes"
+                                        value="Diabetes" dbColumnName="diseases">
                                     <label class="form-check-label" for="diabetes">Diabetes</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="heartDisease" value="heartDisease" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox" id="heartDisease"
+                                        value="heartDisease" dbColumnName="diseases">
                                     <label class="form-check-label" for="heartDisease">Heart Disease</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="bloodPressure" value="bloodPressure" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox"
+                                        id="bloodPressure" value="bloodPressure" dbColumnName="diseases">
                                     <label class="form-check-label" for="bloodPressure">High Blood Pressure</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="epilepsy" value="epilepsy" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox" id="epilepsy"
+                                        value="epilepsy" dbColumnName="diseases">
                                     <label class="form-check-label" for="epilepsy">Epilepsy</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="liverDisease" value="liverDisease" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox" id="liverDisease"
+                                        value="liverDisease" dbColumnName="diseases">
                                     <label class="form-check-label" for="liverDisease">Liver Disease</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="cancer" value="cancer" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox" id="cancer"
+                                        value="cancer" dbColumnName="diseases">
                                     <label class="form-check-label" for="cancer">Cancer</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="aids" value="aids" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox" id="aids"
+                                        value="aids" dbColumnName="diseases">
                                     <label class="form-check-label" for="aids">AIDS</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="jaundice" value="jaundice" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox" id="jaundice"
+                                        value="jaundice" dbColumnName="diseases">
                                     <label class="form-check-label" for="jaundice">Jaundice</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="kidneyDisease" value="kidneyDisease" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox"
+                                        id="kidneyDisease" value="kidneyDisease" dbColumnName="diseases">
                                     <label class="form-check-label" for="kidneyDisease">Kidney Disease</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="asthma" value="asthma" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox" id="asthma"
+                                        value="asthma" dbColumnName="diseases">
                                     <label class="form-check-label" for="asthma">Asthma</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="tuberculosis" value="tuberculosis" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox" id="tuberculosis"
+                                        value="tuberculosis" dbColumnName="diseases">
                                     <label class="form-check-label" for="tuberculosis">Tuberculosis</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="radiation" value="radiation" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox" id="radiation"
+                                        value="radiation" dbColumnName="diseases">
                                     <label class="form-check-label" for="radiation">Radiation Treatment</label>
                                 </div>
                                 <div class="form-check col-md-12">
-                                    <input class="form-check-input medical-conditions" type="checkbox" id="otherConditionCheck" value="other"
-                                           onchange="toggleSpecifyField(this, 'otherCondition')" dbColumnName="diseases">
+                                    <input class="form-check-input medical-conditions" type="checkbox"
+                                        id="otherConditionCheck" value="other"
+                                        onchange="toggleSpecifyField(this, 'otherCondition')" dbColumnName="diseases">
                                     <label class="form-check-label" for="otherConditionCheck">Other (Specify)</label>
                                 </div>
-                                <input type="text" class="form-control mt-2" id="otherCondition" placeholder="Specify condition"
-                                       style="display:none;" dbColumnName="diseasesother">
+                                <input type="text" class="form-control mt-2" id="otherCondition"
+                                    placeholder="Specify condition" style="display:none;" dbColumnName="diseasesother">
                             </div>
                         </div>
                         <!-- Habits -->
@@ -373,27 +408,33 @@
                             <label class="fw-bold">Do you have any of the following habits?</label>
                             <div class="row border rounded p-3">
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input habits" type="checkbox" id="smoking" value="Smoking/Beedi" dbColumnName="habits">
+                                    <input class="form-check-input habits" type="checkbox" id="smoking"
+                                        value="Smoking/Beedi" dbColumnName="habits">
                                     <label class="form-check-label" for="smoking">Smoking/Beedi</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input habits" type="checkbox" id="tobacco" value="tobacco" dbColumnName="habits">
+                                    <input class="form-check-input habits" type="checkbox" id="tobacco" value="tobacco"
+                                        dbColumnName="habits">
                                     <label class="form-check-label" for="tobacco">Tobacco Consumption</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input habits" type="checkbox" id="teethGrinding" value="teethGrinding" dbColumnName="habits">
+                                    <input class="form-check-input habits" type="checkbox" id="teethGrinding"
+                                        value="teethGrinding" dbColumnName="habits">
                                     <label class="form-check-label" for="teethGrinding">Teeth Grinding</label>
                                 </div>
                                 <div class="form-check col-md-4">
-                                    <input class="form-check-input habits" type="checkbox" id="alcohol" value="Alcohol Consumption" dbColumnName="habits">
+                                    <input class="form-check-input habits" type="checkbox" id="alcohol"
+                                        value="Alcohol Consumption" dbColumnName="habits">
                                     <label class="form-check-label" for="alcohol">Alcohol Consumption</label>
                                 </div>
                                 <div class="form-check col-md-12">
-                                    <input class="form-check-input habits" type="checkbox" id="habitDetailCheck" value="Other" dbColumnName="habits" onchange="toggleSpecifyField(this, 'habitDetail')">
+                                    <input class="form-check-input habits" type="checkbox" id="habitDetailCheck"
+                                        value="Other" dbColumnName="habits"
+                                        onchange="toggleSpecifyField(this, 'habitDetail')">
                                     <label class="form-check-label" for="habitDetailCheck">Other (Specify)</label>
                                 </div>
-                                <input type="text" class="form-control mt-2 col-md-12" id="habitDetail" placeholder="Specify since when"
-                                       style="display:none;" dbColumnName="habitsother">
+                                <input type="text" class="form-control mt-2 col-md-12" id="habitDetail"
+                                    placeholder="Specify since when" style="display:none;" dbColumnName="habitsother">
                             </div>
                         </div>
                     </div>
@@ -413,14 +454,17 @@
                         </div>
                         <div class="col-md-6 mb-3">
                             <label>Was there a reason for the check-up?</label>
-                            <select class="form-select" id="checkupReason" onchange="toggleSpecifyField(this, 'checkupReasonOther')" dbColumnName="checkupreason">
+                            <select class="form-select" id="checkupReason"
+                                onchange="toggleSpecifyField(this, 'checkupReasonOther')" dbColumnName="checkupreason">
                                 <option>No</option>
                                 <option>Yes</option>
                             </select>
-                            <input type="text" class="form-control mt-2" id="checkupReasonOther" placeholder="Specify reason" style="display:none;" dbColumnName="checkupreasonother">
+                            <input type="text" class="form-control mt-2" id="checkupReasonOther"
+                                placeholder="Specify reason" style="display:none;" dbColumnName="checkupreasonother">
                         </div>
                         <div class="col-md-6 mb-3">
-                            <label>Are you aware of the surgical procedure for fixing teeth in the bone (dental implant surgery)?</label>
+                            <label>Are you aware of the surgical procedure for fixing teeth in the bone (dental implant
+                                surgery)?</label>
                             <select class="form-select" id="implantSurgerySelect" dbColumnName="implantsurgery">
                                 <option>Yes</option>
                                 <option>No</option>
@@ -472,7 +516,7 @@
                 </div>
                 <ul id="fileDescriptionList" class="list-group"></ul>
             </div>
-            
+
             <button type="button" class="btn btn-primary mt-3" onclick="addDetail()">Save Patient Details</button>
         </div>
     </div>
@@ -482,34 +526,41 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title">Add New File</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" onclick="closeModalById('fileUploadModal')"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"
+                        onclick="closeModalById('fileUploadModal')"></button>
                 </div>
                 <div class="modal-body">
                     <form id="appointmentForm">
                         <div class="form-check col-md-12">
-                            <label for="fileDescription" class="form-label">File Description</label><span style="color: red;">*</span>:
-                            <textarea id="fileDescription" name="w3review" placeholder="Enter file description" rows="4" cols="50"></textarea>
+                            <label for="fileDescription" class="form-label">File Description</label><span
+                                style="color: red;">*</span>:
+                            <textarea id="fileDescription" name="w3review" placeholder="Enter file description" rows="4"
+                                cols="50"></textarea>
                         </div>
                         <div class="form-check col-md-12" style="margin-top:10px;">
-                            <label for="fileDescription" class="form-label">Choose file to upload</label><span style="color: red;">*</span>:
+                            <label for="fileDescription" class="form-label">Choose file to upload</label><span
+                                style="color: red;">*</span>:
                             <input type="file" class="form-control" id="fileInput" accept=".xlsx, .xls, .pdf">
                         </div>
                     </form>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-primary" onclick="uploadFile()">Add File</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" onclick="closeModalById('fileUploadModal')">Close</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"
+                        onclick="closeModalById('fileUploadModal')">Close</button>
                 </div>
             </div>
         </div>
     </div>
     <!-- Appointment Modal -->
-    <div class="modal fade" id="appointmentModal" tabindex="-1" aria-labelledby="appointmentModalLabel" aria-hidden="true">
+    <div class="modal fade" id="appointmentModal" tabindex="-1" aria-labelledby="appointmentModalLabel"
+        aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title">Add Appointment</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" onclick="closeModalById('appointmentModal')"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"
+                        onclick="closeModalById('appointmentModal')"></button>
                 </div>
                 <div class="modal-body">
                     <form id="appointmentForm">
@@ -537,7 +588,8 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-primary" onclick="addAppointment()">Save Appointment</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" onclick="closeModalById('appointmentModal')">Close</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"
+                        onclick="closeModalById('appointmentModal')">Close</button>
                 </div>
             </div>
         </div>
@@ -763,7 +815,7 @@
         });
         function onLoadRender() {
             patientId = getQueryStringParam("id");
-            
+
             // Set appointment date and the patient-form date to today in YYYY-MM-DD format for HTML5 date inputs
             const today = new Date();
             const year = today.getFullYear();
@@ -876,4 +928,5 @@
         });
     </script>
 </body>
+
 </html>
