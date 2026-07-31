@@ -110,175 +110,209 @@
 
     <script>
         let customerGrid;
-        let editingCustomerId = null;
+let editingCustomerId = null;
 
-        function getCustomerModal() {
-            const modalEl = document.getElementById('customerModal');
-            return bootstrap.Modal.getOrCreateInstance(modalEl);
-        }
+function getCustomerModal() {
+    const modalEl = document.getElementById('customerModal');
+    return bootstrap.Modal.getOrCreateInstance(modalEl);
+}
 
-        function resetCustomerForm() {
-            document.getElementById('customerForm').reset();
-            document.getElementById('customername').classList.remove('is-invalid');
-            document.getElementById('phonenumber').classList.remove('is-invalid');
-        }
+function resetCustomerForm() {
+    document.getElementById('customerForm').reset();
+    document.getElementById('customername').classList.remove('is-invalid');
+    document.getElementById('phonenumber').classList.remove('is-invalid');
+}
 
-        function bindPhoneInput() {
-            const input = document.getElementById('phonenumber');
-            input.addEventListener('input', function () {
-                this.value = String(this.value || '').replace(/[^0-9]/g, '').slice(0, 10);
-            });
-        }
+function bindPhoneInput() {
+    const input = document.getElementById('phonenumber');
+    input.addEventListener('input', function () {
+        this.value = String(this.value || '').replace(/[^0-9]/g, '').slice(0, 10);
+    });
+}
 
-        function initCustomerGrid() {
-            ej.grids.Grid.Inject(
-                ej.grids.Page,
-                ej.grids.Sort,
-                ej.grids.Filter,
-                ej.grids.Toolbar,
-                ej.grids.ExcelExport,
-                ej.grids.PdfExport
-            );
+function formatDate(date) {
+    const d = new Date(date);
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const year = d.getFullYear();
+    return `${day}${month}${year}`;
+}
 
-            customerGrid = new ej.grids.Grid({
-                dataSource: [],
-                allowPaging: true,
-                allowSorting: true,
-                allowFiltering: true,
-                filterSettings: { type: 'Excel' },
-                pageSettings: { pageSize: 12 },
-                toolbar: [
-                    'Search',
-                    { text: 'New Customer', prefixIcon: 'e-icons e-plus', id: 'newCustomer' },
-                    { text: 'Edit', prefixIcon: 'e-icons e-edit', id: 'editCustomer' },
-                    { text: 'Delete', prefixIcon: 'e-icons e-delete', id: 'deleteCustomer' },
-                    'ExcelExport',
-                    'PdfExport'
-                ],
-                columns: [
-                    { type: 'checkbox', width: 50 },
-                    { field: 'customername', headerText: 'Customer Name', width: 220 },
-                    { field: 'phonenumber', headerText: 'Phone Number', width: 160 },
-                    { field: 'address', headerText: 'Address', width: 280 },
-                    { field: 'createdon', headerText: 'Created On', type: 'date', format: 'dd/MMM/yyyy hh:mm', width: 180 }
-                ],
-                toolbarClick: async function (args) {
-                    if (args.item.id === 'newCustomer') {
-                        editingCustomerId = null;
-                        resetCustomerForm();
-                        document.querySelector('#customerModal .modal-title').innerText = 'Add Customer';
-                        getCustomerModal().show();
-                    }
+const customerColumns = [
+    { type: 'checkbox', width: 50 },
+    { field: 'srno', headerText: 'S.No.', textAlign: 'Right', width: 80 },
+    { field: 'customername', headerText: 'Customer Name', width: 220 },
+    { field: 'phonenumber', headerText: 'Phone Number', width: 160 },
+    { field: 'address', headerText: 'Address', width: 280 },
+    {
+        field: 'createdon', headerText: 'Created On', type: 'date',
+        format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' }, width: 180
+    },
+    { field: 'id', visible: false }
+];
 
-                    if (args.item.id === 'editCustomer') {
-                        const selected = customerGrid.getSelectedRecords();
-                        if (selected.length !== 1) {
-                            alert('Select one record');
-                            return;
-                        }
+function toggleEditButton() {
+    const selected = customerGrid.getSelectedRecords();
+    const editBtn = customerGrid.toolbarModule.toolbar.items.find(function (item) { return item.id === 'edit'; });
+    if (!editBtn) return;
+    editBtn.disabled = selected.length !== 1;
+}
 
-                        editingCustomerId = selected[0].id;
-                        document.getElementById('customername').value = selected[0].customername || '';
-                        document.getElementById('phonenumber').value = selected[0].phonenumber || '';
-                        document.getElementById('address').value = selected[0].address || '';
-                        document.querySelector('#customerModal .modal-title').innerText = 'Edit Customer';
-                        getCustomerModal().show();
-                    }
-
-                    if (args.item.id === 'deleteCustomer') {
-                        const selected = customerGrid.getSelectedRecords();
-                        if (!selected.length) {
-                            alert('Select record(s)');
-                            return;
-                        }
-
-                        if (!confirm('Delete selected customer record(s)?')) return;
-
-                        const ids = selected.map(function (r) { return r.id; });
-                        await deleteRecordData('billingcustomer', ids, true, true);
-                        await loadCustomers();
-                    }
-
-                    if (args.item.id === 'customersGrid_excelexport') {
-                        customerGrid.excelExport();
-                    }
-
-                    if (args.item.id === 'customersGrid_pdfexport') {
-                        customerGrid.pdfExport();
-                    }
-                }
-            });
-
-            customerGrid.appendTo('#customersGrid');
-        }
-
-        async function loadCustomers() {
-            try {
-                const data = await DBHandler.fetchEntityRecords(
-                    'billingcustomer',
-                    '*',
-                    'createdon',
-                    'desc'
-                );
-
-                customerGrid.dataSource = data || [];
-            } catch (error) {
-                console.error('Error loading billing customers:', error);
-                customerGrid.dataSource = [];
-                alert('Failed to load billing customers.');
-            }
-        }
-
-        function validateCustomerForm() {
-            const nameEl = document.getElementById('customername');
-            const phoneEl = document.getElementById('phonenumber');
-
-            const name = String(nameEl.value || '').trim();
-            const phone = String(phoneEl.value || '').trim();
-
-            const nameValid = !!name;
-            const phoneValid = !phone || /^[0-9]{1,10}$/.test(phone);
-
-            nameEl.classList.toggle('is-invalid', !nameValid);
-            phoneEl.classList.toggle('is-invalid', !phoneValid);
-
-            if (!nameValid) {
-                alert('Customer Name is required');
-                return false;
-            }
-
-            if (!phoneValid) {
-                alert('Phone Number must be numeric and up to 10 digits');
-                return false;
-            }
-
-            return true;
-        }
-
-        async function saveCustomer() {
-            if (!validateCustomerForm()) return;
-
-            const payload = {
-                customername: document.getElementById('customername').value.trim(),
-                phonenumber: document.getElementById('phonenumber').value.trim(),
-                address: document.getElementById('address').value.trim()
-            };
-
-            try {
-                await DBHandler.submitRecordData('billingcustomer', payload, editingCustomerId, false);
-                getCustomerModal().hide();
-                await loadCustomers();
-            } catch (error) {
-                console.error('Error saving billing customer:', error);
-                alert('Failed to save billing customer.');
-            }
-        }
-
-        $(document).ready(function () {
-            bindPhoneInput();
-            initCustomerGrid();
-            loadCustomers();
+function initCustomerGrid() {
+    ej.grids.Grid.Inject(
+        ej.grids.Page,
+        ej.grids.Sort,
+        ej.grids.Filter,
+        ej.grids.Toolbar,
+        ej.grids.ColumnChooser,
+        ej.grids.ExcelExport,
+        ej.grids.PdfExport
+    );
+    customerGrid = new ej.grids.Grid({
+        dataSource: [],
+        allowPaging: true,
+        allowSorting: true,
+        allowFiltering: true,
+        filterSettings: { type: 'Excel' },
+        showColumnChooser: true,
+        selectionSettings: { type: 'Multiple' },
+        rowSelected: toggleEditButton,
+        rowDeselected: toggleEditButton,
+        allowExcelExport: true,
+        allowPdfExport: true,
+        pageSettings: { pageSize: 10 },
+        toolbar: [
+    { prefixIcon: 'e-icons e-excelexport', tooltipText: 'Export Excel', id: 'excelExport' },
+    { prefixIcon: 'e-icons e-pdfexport', tooltipText: 'Export PDF', id: 'pdfExport' },
+    { prefixIcon: 'e-icons e-refresh', tooltipText: 'Refresh Grid', id: 'refreshGrid' },
+    { text: 'New', prefixIcon: 'e-icons e-plus', id: 'new' },
+    { text: 'Edit', prefixIcon: 'e-icons e-edit', id: 'edit', disabled: true },
+    { text: 'Delete', prefixIcon: 'e-icons e-delete', id: 'delete' },
+    'Search',
+    'ColumnChooser'
+],
+        columns: customerColumns,
+        toolbarClick: async function (args) {
+    if (args.item.id === 'excelExport') {
+        customerGrid.excelExport({
+            fileName: `BillingCustomers_${formatDate(new Date())}.xlsx`,
+            exportType: 'AllPages'
         });
+    }
+    if (args.item.id === 'pdfExport') {
+        customerGrid.pdfExport({
+            fileName: `BillingCustomers_${formatDate(new Date())}.pdf`,
+            exportType: 'CurrentPage',
+            pageOrientation: 'Landscape',
+            pageSize: 'A4'
+        });
+    }
+    if (args.item.id === 'refreshGrid') {
+        loadCustomers();
+    }
+    if (args.item.id === 'new') {
+        editingCustomerId = null;
+        resetCustomerForm();
+        document.querySelector('#customerModal .modal-title').innerText = 'Add Customer';
+        getCustomerModal().show();
+    }
+    if (args.item.id === 'edit') {
+        const selected = customerGrid.getSelectedRecords();
+        if (selected.length !== 1) {
+            alert('Select one record to edit');
+            return;
+        }
+        editingCustomerId = selected[0].id;
+        document.getElementById('customername').value = selected[0].customername || '';
+        document.getElementById('phonenumber').value = selected[0].phonenumber || '';
+        document.getElementById('address').value = selected[0].address || '';
+        document.querySelector('#customerModal .modal-title').innerText = 'Edit Customer';
+        getCustomerModal().show();
+    }
+    if (args.item.id === 'delete') {
+        const selected = customerGrid.getSelectedRecords();
+        if (!selected.length) {
+            alert('Select record(s) to delete');
+            return;
+        }
+        if (!confirm('Delete selected customer record(s)?')) return;
+        const ids = selected.map(function (r) { return r.id; });
+        await deleteRecordData('billingcustomer', ids, true, true);
+        await loadCustomers();
+    }
+}
+    });
+    customerGrid.appendTo('#customersGrid');
+}
+
+async function loadCustomers() {
+    try {
+        const data = await DBHandler.fetchEntityRecords(
+            'billingcustomer',
+            '*',
+            'createdon',
+            'desc',
+            '',
+            true,
+            0,
+            ''
+        );
+        let sr = 1;
+        customerGrid.dataSource = (data || []).map(r => ({
+            ...r,
+            srno: sr++
+        }));
+        customerGrid.refresh();
+    } catch (error) {
+        console.error('Error loading billing customers:', error);
+        customerGrid.dataSource = [];
+        customerGrid.refresh();
+        alert('Failed to load billing customers.');
+    }
+}
+
+function validateCustomerForm() {
+    const nameEl = document.getElementById('customername');
+    const phoneEl = document.getElementById('phonenumber');
+    const name = String(nameEl.value || '').trim();
+    const phone = String(phoneEl.value || '').trim();
+    const nameValid = !!name;
+    const phoneValid = !phone || /^[0-9]{1,10}$/.test(phone);
+    nameEl.classList.toggle('is-invalid', !nameValid);
+    phoneEl.classList.toggle('is-invalid', !phoneValid);
+    if (!nameValid) {
+        alert('Customer Name is required');
+        return false;
+    }
+    if (!phoneValid) {
+        alert('Phone Number must be numeric and up to 10 digits');
+        return false;
+    }
+    return true;
+}
+
+async function saveCustomer() {
+    if (!validateCustomerForm()) return;
+    const payload = {
+        customername: document.getElementById('customername').value.trim(),
+        phonenumber: document.getElementById('phonenumber').value.trim(),
+        address: document.getElementById('address').value.trim()
+    };
+    try {
+        await DBHandler.submitRecordData('billingcustomer', payload, editingCustomerId, false);
+        getCustomerModal().hide();
+        await loadCustomers();
+    } catch (error) {
+        console.error('Error saving billing customer:', error);
+        alert('Failed to save billing customer.');
+    }
+}
+
+$(document).ready(function () {
+    bindPhoneInput();
+    initCustomerGrid();
+    loadCustomers();
+});
     </script>
 
     <style>

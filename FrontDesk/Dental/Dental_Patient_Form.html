@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dental Patient Details</title>
+    <title>Dental Patient Form</title>
     
     <script>
         let classMap = [];
@@ -11,10 +11,12 @@
     </script>
     
     <link href="https://apisit.vsservices.in/css/Default/bootstrap.min.css" rel="stylesheet" />
-
     <link href="https://apisit.vsservices.in/css/Default/font-awesome-all.min.css" rel="stylesheet" />
     <link href="https://apisit.vsservices.in/css/app.css?id=081220258" rel="stylesheet" />
     
+    <link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-base/styles/bootstrap5.css" rel="stylesheet">
+<link href="https://cdn.syncfusion.com/ej2/32.1.19/ej2-dropdowns/styles/bootstrap5.css" rel="stylesheet">
+<script src="https://cdn.syncfusion.com/ej2/32.1.19/dist/ej2.min.js"></script>
     <script src="https://apisit.vsservices.in/css/Default/jquery.min.js"></script>
     <script src="https://apisit.vsservices.in/css/Default/jquery-ui.min.js"></script>
     <script src="https://apisit.vsservices.in/css/Default/bootstrap.bundle.min.js"></script>
@@ -155,17 +157,14 @@
             padding: 5px;
             transition: all 0.2s ease;
         }
-
         .date-icon:hover {
             color: #154a7f;
             transform: scale(1.1);
         }
-
         /* Ensure datepicker calendar appears on top */
         .ui-datepicker {
             z-index: 1050 !important;
         }
-
         .ui-widget-overlay {
             z-index: 1040 !important;
         }
@@ -186,8 +185,7 @@
 </head>
 <body>
     <div class="container mt-4 patientContainer">
-        <h2 class="text-center">Patient Information Form</h2>
-
+        
         <ul class="nav nav-tabs" id="patientTabs" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active" id="personal-tab" data-bs-toggle="tab" data-bs-target="#personal" type="button" role="tab">Personal Information</button>
@@ -205,7 +203,6 @@
                 <button class="nav-link" id="files-tab" data-bs-toggle="tab" data-bs-target="#files" type="button" role="tab">Files</button>
             </li>
         </ul>
-
         <div class="tab-content mt-3" id="patientTabsContent">
             <!-- Personal Information Tab -->
             <div class="tab-pane fade show active" id="personal" role="tabpanel">
@@ -242,7 +239,6 @@
                     </div>
                 </form>
             </div>
-
             <!-- Medical Information Tab -->
             <div class="tab-pane fade" id="medical" role="tabpanel">
                 <form>
@@ -311,7 +307,6 @@
                                 <option>Yes</option>
                             </select>
                         </div>
-
                         <!-- Medical Conditions -->
                         <div class="col-md-12 mb-3">
                             <label class="fw-bold">Has your doctor informed you or are you aware of having any of the following medical conditions?</label>
@@ -373,7 +368,6 @@
                                        style="display:none;" dbColumnName="diseasesother">
                             </div>
                         </div>
-
                         <!-- Habits -->
                         <div class="col-md-12 mb-3">
                             <label class="fw-bold">Do you have any of the following habits?</label>
@@ -405,7 +399,6 @@
                     </div>
                 </form>
             </div>
-
             <!-- Tooth Deficiency Details Tab -->
             <div class="tab-pane fade" id="tooth" role="tabpanel">
                 <form>
@@ -436,7 +429,6 @@
                     </div>
                 </form>
             </div>
-
             <!-- Treatment Tab -->
             <div class="tab-pane fade" id="treatment">
                 <h5>Treatment Details</h5>
@@ -457,12 +449,10 @@
                     </tbody>
                 </table>
             </div>
-
             <!-- Files Tab -->
             <div class="tab-pane fade" id="files" role="tabpanel">
                 <h5>File Detail</h5>
                 <button type="button" class="btn btn-primary" onclick="openFileUploadModal()">Add New File</button>
-
                 <table class="table table-bordered mt-3">
                     <thead>
                         <tr>
@@ -475,7 +465,6 @@
                         <!-- Rows will be dynamically added here -->
                     </tbody>
                 </table>
-
                 <ul id="fileList" class="list-group"></ul>
                 <div id="pdfViewer" class="mt-4" style="display: none;">
                     <h5>PDF Viewer</h5>
@@ -487,7 +476,6 @@
             <button type="button" class="btn btn-primary mt-3" onclick="addDetail()">Save Patient Details</button>
         </div>
     </div>
-
     <!-- File Upload Modal -->
     <div class="modal fade" id="fileUploadModal" tabindex="-1" aria-labelledby="fileModalLabel" aria-hidden="true">
         <div class="modal-dialog">
@@ -515,7 +503,6 @@
             </div>
         </div>
     </div>
-
     <!-- Appointment Modal -->
     <div class="modal fade" id="appointmentModal" tabindex="-1" aria-labelledby="appointmentModalLabel" aria-hidden="true">
         <div class="modal-dialog">
@@ -555,23 +542,19 @@
             </div>
         </div>
     </div>
-
     <script>
         var appointmentsMain = [];
         var patientId = "";
         let currentAppointmentId = null;
-
         // Helper function to open datepicker - no longer used with native HTML5 date input
         function openDatePicker(fieldId) {
             return false;
         }
-
         function loadPatientDetails() {
             var filter = "id='" + patientId + "'";
             DBHandler.fetchEntityRecord("dentaldetails", "*", filter, true)
                 .then(records => {
                     loadAppointments();
-
                     if (records.length > 0) {
                         setFormData(records[0]);
                     } else {
@@ -579,13 +562,10 @@
                     }
                 });
         }
-
         function addDetail() {
             let formData = getFormData('.patientContainer');
-
             formData.diseases = getCheckedValues(".medical-conditions");
             formData.habits = getCheckedValues(".habits");
-
             DBHandler.submitRecordData("dentaldetails", formData, patientId, true)
                 .then(response => {
                     if (!patientId) {
@@ -602,29 +582,23 @@
                     alert("Error saving patient details: " + error.message);
                 });
         }
-
         function loadAppointments() {
             if (!patientId)
                 return;
-
             var filter = "patientid='" + patientId + "'";
             DBHandler.fetchEntityRecords("dentalappointment", "*", "modifiedon", "desc", filter)
                 .then(appointments => {
                     let tableBody = $("#treatmentTableBody");
                     tableBody.empty();
-
                     if (appointments.length === 0) {
                         tableBody.append("<tr><td colspan='6' class='text-center'>No Appointments Found</td></tr>");
                         return;
                     }
-
                     appointmentsMain = appointments;
                     let serialNumber = appointments.length;
-
                     appointments.forEach(appt => {
                         let formattedDate = formatDateDisplay(appt.treatmentdate);
                         let nextAppointment = appt.nextappointment ? formatDateDisplay(appt.nextappointment) : "-";
-
                         let row = `<tr>
                                     <td>${serialNumber--}</td>
                                     <td>${formattedDate}</td>
@@ -640,26 +614,21 @@
                     });
                 });
         }
-
         function deleteAppointment(id) {
             deleteRecord("dentalappointment", id, loadAppointments);
         }
-
         function addAppointment() {
             let appointmentDateInput = $("#appointmentDate").val();
             let treatment = $("#appointmentTreatment").val();
             let nextAppointmentInput = $("#nextAppointment").val();
             let practitioner = $("#appointmentPractitioner").val();
-
             if (!appointmentDateInput || !treatment || !practitioner) {
                 alert("Please fill all required fields!");
                 return;
             }
-
             // HTML5 date input returns YYYY-MM-DD, convert to ISO format for database
             let date = appointmentDateInput ? new Date(appointmentDateInput).toISOString() : "";
             let nextAppointment = nextAppointmentInput ? new Date(nextAppointmentInput).toISOString() : "";
-
             let appointmentData = {
                 patientid: patientId,
                 treatmentdate: date,
@@ -667,10 +636,8 @@
                 nextappointment: nextAppointment,
                 practitioner: practitioner
             };
-
             if (appointmentData.nextappointment == "")
                 appointmentData.nextappointment = null;
-
             DBHandler.submitRecordData("dentalappointment", appointmentData, currentAppointmentId)
                 .then(response => {
                     showSuccessMessage(currentAppointmentId ? "Appointment updated successfully!" : "Appointment saved successfully!");
@@ -678,7 +645,6 @@
                     currentAppointmentId = null;
                     $("#appointmentTreatment").val("");
                     $("#nextAppointment").val("");
-
                     var modalElement = document.getElementById('appointmentModal');
                     var modal = bootstrap.Modal.getInstance(modalElement);
                     modal.hide();
@@ -688,66 +654,53 @@
                     console.error(error);
                 });
         }
-
         function editAppointment(appointmentId) {
             var appt = appointmentsMain.find(p => p.id == appointmentId);
-
             $("#appointmentDate").val(appt.treatmentdate.split("T")[0]);
             $("#appointmentTreatment").val(appt.treatment);
             $("#nextAppointment").val(appt.nextappointment ? appt.nextappointment.split("T")[0] : "");
             $("#appointmentPractitioner").val(appt.practitioner);
-
             currentAppointmentId = appointmentId;
             patientId = appt.patientid;
-
             var modal = new bootstrap.Modal(document.getElementById('appointmentModal'));
             modal.show();
         }
-
         function getBootstrapModalInstance(modalElement) {
             if (!modalElement || !window.bootstrap || !window.bootstrap.Modal) {
                 return null;
             }
-
             if (typeof window.bootstrap.Modal.getOrCreateInstance === 'function') {
                 return window.bootstrap.Modal.getOrCreateInstance(modalElement);
             }
-
             if (typeof window.bootstrap.Modal.getInstance === 'function') {
                 const existingInstance = window.bootstrap.Modal.getInstance(modalElement);
                 if (existingInstance) {
                     return existingInstance;
                 }
             }
-
             return new window.bootstrap.Modal(modalElement);
         }
-
         function closeModalById(modalId) {
             const modalElement = document.getElementById(modalId);
             if (!modalElement) {
                 return;
             }
-
             const modal = getBootstrapModalInstance(modalElement);
             if (modal && typeof modal.hide === 'function') {
                 modal.hide();
             }
         }
-
         function wireModalDismissButtons() {
             document.querySelectorAll('.modal [data-bs-dismiss="modal"]').forEach(button => {
                 if (button.dataset.dismissWired === '1') {
                     return;
                 }
-
                 button.dataset.dismissWired = '1';
                 button.addEventListener('click', function () {
                     const modalElement = button.closest('.modal');
                     if (!modalElement) {
                         return;
                     }
-
                     const modal = getBootstrapModalInstance(modalElement);
                     if (modal && typeof modal.hide === 'function') {
                         modal.hide();
@@ -755,83 +708,70 @@
                 });
             });
         }
-
         function openTreatmentModal() {
             const modalElement = document.getElementById('appointmentModal');
             if (!modalElement) {
                 return;
             }
-
             const modal = getBootstrapModalInstance(modalElement);
             if (modal) {
                 modal.show();
             }
         }
-
         function openFileUploadModal() {
             const modalElement = document.getElementById('fileUploadModal');
             if (!modalElement) {
                 return;
             }
-
             const modal = getBootstrapModalInstance(modalElement);
             if (modal) {
                 modal.show();
             }
         }
-
         function activatePatientTab(tabButton) {
             const targetSelector = tabButton.getAttribute('data-bs-target');
             if (!targetSelector) {
                 return;
             }
-
             const targetPane = document.querySelector(targetSelector);
             if (!targetPane) {
                 return;
             }
-
             document.querySelectorAll('#patientTabs .nav-link').forEach(button => {
                 button.classList.remove('active');
             });
-
             document.querySelectorAll('#patientTabsContent .tab-pane').forEach(pane => {
                 pane.classList.remove('show', 'active');
             });
-
             tabButton.classList.add('active');
             targetPane.classList.add('show', 'active');
         }
-
         function initializePatientTabs() {
             document.querySelectorAll('#patientTabs .nav-link').forEach(tabButton => {
                 if (tabButton.dataset.tabInitialized === 'true') {
                     return;
                 }
-
                 tabButton.addEventListener('click', function (event) {
                     event.preventDefault();
                     activatePatientTab(tabButton);
                 });
-
                 tabButton.dataset.tabInitialized = 'true';
             });
         }
-
         document.addEventListener('DOMContentLoaded', function () {
             wireModalDismissButtons();
         });
-
         function onLoadRender() {
             patientId = getQueryStringParam("id");
             
-            // Set appointment date to today in YYYY-MM-DD format for HTML5 date input
+            // Set appointment date and the patient-form date to today in YYYY-MM-DD format for HTML5 date inputs
             const today = new Date();
             const year = today.getFullYear();
             const month = String(today.getMonth() + 1).padStart(2, '0');
             const day = String(today.getDate()).padStart(2, '0');
-            $('#appointmentDate').val(`${year}-${month}-${day}`);
-
+            const todayString = `${year}-${month}-${day}`;
+            $('#appointmentDate').val(todayString);
+            $('#date').val(todayString);
             if (patientId) {
                 loadPatientDetails(patientId);
             }
@@ -840,12 +780,10 @@
                 $('#liFiles').hide()
             }
         }
-
         $(document).ready(async () => {
             initializePatientTabs();
             await onLoadRender();
         });
-
         async function uploadFile() {
             const description = document.getElementById('fileDescription').value;
             const fileInput = document.getElementById('fileInput');
@@ -858,17 +796,13 @@
                 alert('Please select a file to upload.');
                 return;
             }
-
             const fileId = null;
             const createdOn = new Date().toISOString();
-
             const recordData = {
                 description: description,
                 patientid: patientId
             };
-
             const attachments = {};
-
             const filePromises = selectedFiles.map((file) => {
                 return new Promise((fileResolve) => {
                     const reader = new FileReader();
@@ -885,7 +819,6 @@
                     reader.readAsDataURL(file);
                 });
             });
-
             Promise.all(filePromises).then(async () => {
                 try {
                     var response = await DBHandler.submitRecordData('dentalattachment', recordData, fileId, true, attachments);
@@ -896,33 +829,27 @@
                 }
             });
         }
-
         function generateUUID() {
             return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
                 const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
                 return v.toString(16);
             });
         }
-
         function loadFiles() {
             if (!patientId)
                 return;
-
             var filter = "patientid='" + patientId + "'";
             DBHandler.fetchEntityRecords("dentalattachment", "*", "modifiedon", "desc", filter)
                 .then(appointments => {
                     const fileRows = Array.isArray(appointments) ? appointments : [];
                     let tableBody = $("#filelist");
                     tableBody.empty();
-
                     if (fileRows.length === 0) {
                         tableBody.append("<tr><td colspan='6' class='text-center'>No Files Found</td></tr>");
                         return;
                     }
-
                     appointmentsMain = fileRows;
                     let serialNumber = fileRows.length;
-
                     fileRows.forEach(appt => {
                         let formattedDate = formatDateDisplay(appt.createdon);
                         let row = `<tr>
@@ -936,14 +863,12 @@
                     });
                 });
         }
-
         function viewFile(fileId, fileName) {
             const pdfViewer = document.getElementById('pdfViewer');
             const pdfFrame = document.getElementById('pdfFrame');
             pdfFrame.src = `/api/pdffile/download/${fileId}`;
             pdfViewer.style.display = 'block';
         }
-
         $(document).ready(async () => {
             initializePatientTabs();
             await onLoadRender();
