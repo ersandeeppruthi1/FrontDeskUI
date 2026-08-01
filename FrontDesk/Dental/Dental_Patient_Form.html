@@ -598,9 +598,79 @@
         var appointmentsMain = [];
         var patientId = "";
         let currentAppointmentId = null;
+        const syncfusionDropdownConfigs = [
+            { id: 'hospitalizationSelect', toggleTarget: 'hospitalizationReason' },
+            { id: 'bloodDonationSelect' },
+            { id: 'bleedingSelect' },
+            { id: 'dizzinessSelect' },
+            { id: 'medicationsSelect', toggleTarget: 'medicationDetail' },
+            { id: 'allergySelect' },
+            { id: 'pregnancySelect', toggleTarget: 'pregnancyDetail' },
+            { id: 'tetanusSelect' },
+            { id: 'checkupReason', toggleTarget: 'checkupReasonOther' },
+            { id: 'implantSurgerySelect' },
+            { id: 'appointmentPractitioner' }
+        ];
         // Helper function to open datepicker - no longer used with native HTML5 date input
         function openDatePicker(fieldId) {
             return false;
+        }
+        function initializeSyncfusionDropdowns() {
+            if (!window.ej || !window.ej.dropdowns || !window.ej.dropdowns.DropDownList) {
+                return;
+            }
+            syncfusionDropdownConfigs.forEach(config => {
+                const element = document.getElementById(config.id);
+                if (!element || element.dataset.sfDropdownInitialized === 'true') {
+                    return;
+                }
+                const dropdown = new ej.dropdowns.DropDownList({
+                    popupHeight: '220px',
+                    change: function () {
+                        if (config.toggleTarget) {
+                            toggleSpecifyField(element, config.toggleTarget);
+                        }
+                    }
+                });
+                dropdown.appendTo(element);
+                element.dataset.sfDropdownInitialized = 'true';
+            });
+            syncSyncfusionDropdownValues();
+        }
+        function syncSyncfusionDropdownValues() {
+            syncfusionDropdownConfigs.forEach(config => {
+                const element = document.getElementById(config.id);
+                if (!element || !element.ej2_instances || !element.ej2_instances[0]) {
+                    return;
+                }
+                const instance = element.ej2_instances[0];
+                const currentValue = element.value;
+                if (instance.value !== currentValue) {
+                    instance.value = currentValue;
+                    instance.dataBind();
+                }
+            });
+        }
+        function setDropdownValue(dropdownId, value) {
+            const element = document.getElementById(dropdownId);
+            if (!element) {
+                return;
+            }
+            element.value = value;
+            if (element.ej2_instances && element.ej2_instances[0]) {
+                element.ej2_instances[0].value = value;
+                element.ej2_instances[0].dataBind();
+            }
+        }
+        function getDropdownValue(dropdownId) {
+            const element = document.getElementById(dropdownId);
+            if (!element) {
+                return '';
+            }
+            if (element.ej2_instances && element.ej2_instances[0]) {
+                return element.ej2_instances[0].value || '';
+            }
+            return element.value || '';
         }
         function loadPatientDetails() {
             var filter = "id='" + patientId + "'";
@@ -609,6 +679,7 @@
                     loadAppointments();
                     if (records.length > 0) {
                         setFormData(records[0]);
+                        syncSyncfusionDropdownValues();
                     } else {
                         alert("No patient details found.");
                     }
@@ -673,7 +744,7 @@
             let appointmentDateInput = $("#appointmentDate").val();
             let treatment = $("#appointmentTreatment").val();
             let nextAppointmentInput = $("#nextAppointment").val();
-            let practitioner = $("#appointmentPractitioner").val();
+            let practitioner = getDropdownValue("appointmentPractitioner");
             if (!appointmentDateInput || !treatment || !practitioner) {
                 alert("Please fill all required fields!");
                 return;
@@ -711,7 +782,7 @@
             $("#appointmentDate").val(appt.treatmentdate.split("T")[0]);
             $("#appointmentTreatment").val(appt.treatment);
             $("#nextAppointment").val(appt.nextappointment ? appt.nextappointment.split("T")[0] : "");
-            $("#appointmentPractitioner").val(appt.practitioner);
+            setDropdownValue("appointmentPractitioner", appt.practitioner || "");
             currentAppointmentId = appointmentId;
             patientId = appt.patientid;
             var modal = new bootstrap.Modal(document.getElementById('appointmentModal'));
@@ -834,6 +905,7 @@
         }
         $(document).ready(async () => {
             initializePatientTabs();
+            initializeSyncfusionDropdowns();
             await onLoadRender();
         });
         async function uploadFile() {
@@ -923,6 +995,7 @@
         }
         $(document).ready(async () => {
             initializePatientTabs();
+            initializeSyncfusionDropdowns();
             await onLoadRender();
             loadFiles();
         });
