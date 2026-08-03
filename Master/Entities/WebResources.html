@@ -154,6 +154,7 @@
         let businessunitData = [];
         let lookupEntityDropdown;
         let businessunitDropdown;
+        let blockedPreviewUrls = [];
 
         var columns = [
             { type: 'checkbox', width: 50 },
@@ -171,7 +172,7 @@
                 field: 'modifiedon', headerText: 'Modified On', type: 'date',
                 format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' }, width: 160
             },
-            { field: 'id', visible: false }
+            { field: 'id', visible: false, isPrimaryKey: true }
         ];
 
         // ---------- INIT GRID ----------
@@ -193,6 +194,11 @@
                 allowPaging: true,
                 allowSorting: true,
                 allowFiltering: true,
+                selectionSettings: {
+                    type: 'Multiple',
+                    checkboxOnly: true,
+                    persistSelection: true
+                },
                 filterSettings: { type: 'Excel' },
                 sortSettings: { columns: [{ field: 'modifiedon', direction: 'Descending' }] },
 
@@ -331,24 +337,43 @@
 
                     if (args.item.id === 'preview') {
                         const selected = grid.getSelectedRecords();
-                        if (selected.length !== 1) {
-                            return alert("Select one record to preview");
+                        if (!selected.length) {
+                            return alert("Select at least one record to preview");
                         }
 
-                        const r = selected[0];
+                        const popups = [];
 
-                        // Map resourcetype to lowercase string
-                        let typeStr = '';
-                        switch (r.resourcetype) {
-                            case 'HTML': typeStr = 'html'; break;
-                            case 'JavaScript': typeStr = 'javascript'; break;
-                            case 'CSS': typeStr = 'css'; break;
-                            case 'JSON': typeStr = 'json'; break;
-                            default: typeStr = 'html';
+                        // Pre-open tabs synchronously from the toolbar click to reduce popup blocking.
+                        for (let i = 0; i < selected.length; i++) {
+                            popups.push(window.open('about:blank', '_blank'));
                         }
 
-                        const url = apiURL + `main.html?type=${typeStr}&webresourceid=${r.id}`;
-                        window.open(url, '_blank'); // open in new tab
+                        let blockedCount = 0;
+                        const blockedUrls = [];
+
+                        selected.forEach((r, index) => {
+                            // Map resourcetype to lowercase string
+                            let typeStr = '';
+                            switch (r.resourcetype) {
+                                case 'HTML': typeStr = 'html'; break;
+                                case 'JavaScript': typeStr = 'javascript'; break;
+                                case 'CSS': typeStr = 'css'; break;
+                                case 'JSON': typeStr = 'json'; break;
+                                default: typeStr = 'html';
+                            }
+
+                            const url = apiURL + `main.html?type=${typeStr}&entityname=webresource&entityName=webresource&webresourceid=${r.id}&webResourceId=${r.id}`;
+                            if (popups[index]) {
+                                popups[index].location.href = url;
+                            } else {
+                                blockedCount++;
+                                blockedUrls.push(url);
+                            }
+                        });
+
+                        if (blockedCount > 0) {
+                            showBlockedPreviewModal(blockedUrls);
+                        }
                     }
 
                     if (args.item.id === 'copyFullHtml') {
@@ -709,16 +734,80 @@ ${bodyHtml}
             }
         }
 
-       function decodeHtml(encodedHtml) {
-    if (!encodedHtml) return "";
+        function showBlockedPreviewModal(urls) {
+            blockedPreviewUrls = urls || [];
+            const list = document.getElementById('blockedPreviewLinks');
+            list.innerHTML = '';
 
-    return encodedHtml
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'")
-        .replace(/&amp;/g, "&");
-}
+            blockedPreviewUrls.forEach((url, i) => {
+                const li = document.createElement('li');
+                li.className = 'mb-1';
+
+                const a = document.createElement('a');
+                a.href = url;
+                a.target = '_blank';
+                a.rel = 'noopener';
+                a.textContent = `Open blocked resource ${i + 1}`;
+
+                li.appendChild(a);
+                list.appendChild(li);
+            });
+
+            const modal = new bootstrap.Modal(document.getElementById('blockedPreviewModal'));
+            modal.show();
+        }
+
+        async function copyBlockedPreviewUrls() {
+            if (!blockedPreviewUrls.length) {
+                return alert('No blocked URLs to copy');
+            }
+
+            try {
+                await copyTextToClipboard(blockedPreviewUrls.join('\n'));
+                alert('Blocked URLs copied to clipboard');
+            } catch (err) {
+                console.error('Failed to copy blocked URLs', err);
+                alert('Failed to copy URLs: ' + (err.message || err));
+            }
+        }
+
+        function openAllBlockedPreviewUrls() {
+            if (!blockedPreviewUrls.length) {
+                return alert('No blocked URLs to open');
+            }
+
+            let blockedCount = 0;
+
+            blockedPreviewUrls.forEach(url => {
+                const opened = window.open(url, '_blank');
+                if (!opened) {
+                    blockedCount++;
+                }
+            });
+
+            if (blockedCount === 0) {
+                const modalEl = document.getElementById('blockedPreviewModal');
+                const modal = bootstrap.Modal.getInstance(modalEl);
+                if (modal) {
+                    modal.hide();
+                }
+                blockedPreviewUrls = [];
+                return;
+            }
+
+            alert(`${blockedCount} tab(s) are still blocked. Please allow pop-ups for this site and try again.`);
+        }
+
+        function decodeHtml(encodedHtml) {
+            if (!encodedHtml) return "";
+
+            return encodedHtml
+                .replace(/&lt;/g, "<")
+                .replace(/&gt;/g, ">")
+                .replace(/&quot;/g, '"')
+                .replace(/&#39;/g, "'")
+                .replace(/&amp;/g, "&");
+        }
 
         // ---------- SAVE ----------
         async function saveWebResource() {
@@ -787,6 +876,26 @@ ${bodyHtml}
         });
 
     </script>
+
+    <div class="modal fade" id="blockedPreviewModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Some Tabs Were Blocked</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">Your browser blocked some tabs. Use the links below to open all remaining resources.</p>
+                    <ul id="blockedPreviewLinks" class="mb-0"></ul>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-primary" onclick="openAllBlockedPreviewUrls()">Open All Blocked Tabs</button>
+                    <button class="btn btn-outline-primary" onclick="copyBlockedPreviewUrls()">Copy URLs</button>
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <style>
         #webResourceGrid_toolbarItems {
