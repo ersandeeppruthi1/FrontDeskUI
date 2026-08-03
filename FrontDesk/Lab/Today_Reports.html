@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Reports for today</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+	<script src="https://unpkg.com/lucide@latest"></script>
+	<style>
+		:root {
+			--bg: #ffffff;
+			--text: #0f172a;
+			--muted: #6b7280;
+			--border: #e5e7eb;
+			--primary: #2563eb;
+			--primary-soft: #eff6ff;
+			--surface: #f9fafb;
+			--hover: #f3f4f6;
+			--radius-lg: 16px;
+			--radius-md: 12px;
+			--shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+		}
+
+		* {
+			box-sizing: border-box;
+		}
+
+		body {
+			margin: 0;
+			background: var(--bg);
+			color: var(--text);
+			font-family: "Manrope", "Inter", "SF Pro Text", "Segoe UI", sans-serif;
+		}
+
+		.page {
+			max-width: 1520px;
+			margin: 0 auto;
+			padding: 30px 28px 40px;
+		}
+
+		.header-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			margin-bottom: 26px;
+		}
+
+		.title-wrap {
+			display: flex;
+			align-items: center;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+
+		h1 {
+			margin: 0;
+			font-size: clamp(2rem, 2.7vw, 2.5rem);
+			line-height: 1.1;
+			font-weight: 800;
+			letter-spacing: -0.02em;
+		}
+
+		.changes-link {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			color: var(--primary);
+			text-decoration: none;
+			font-weight: 600;
+			font-size: 0.97rem;
+			padding: 7px 10px;
+			border-radius: 10px;
+			transition: background-color 0.2s ease, transform 0.2s ease;
+		}
+
+		.changes-link:hover {
+			background: var(--primary-soft);
+			transform: translateY(-1px);
+		}
+
+		.shell {
+			border: 1px solid var(--border);
+			border-radius: var(--radius-lg);
+			box-shadow: var(--shadow-sm);
+			overflow: hidden;
+			background: #fff;
+		}
+
+		.toolbar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 18px;
+			padding: 18px;
+			border-bottom: 1px solid var(--border);
+		}
+
+		.toolbar-left,
+		.toolbar-right {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+		}
+
+		.toolbar-left {
+			min-width: 0;
+			flex: 1;
+		}
+
+		.control {
+			display: inline-flex;
+			align-items: center;
+			gap: 10px;
+			height: 46px;
+			border: 1px solid var(--border);
+			border-radius: 14px;
+			background: #fff;
+			color: var(--text);
+			font-weight: 600;
+			font-size: 0.95rem;
+			transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+		}
+
+		.control i {
+			color: #64748b;
+			width: 18px;
+			height: 18px;
+		}
+
+		.control:hover {
+			border-color: #cfd6e2;
+			box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+			transform: translateY(-1px);
+		}
+
+		.search-control {
+			width: 340px;
+			padding: 0 14px;
+			gap: 9px;
+		}
+
+		.search-control input {
+			width: 100%;
+			border: 0;
+			outline: none;
+			font: inherit;
+			color: var(--text);
+			background: transparent;
+		}
+
+		.search-control input::placeholder {
+			color: #94a3b8;
+			font-weight: 500;
+		}
+
+		.circle-btn {
+			width: 44px;
+			min-width: 44px;
+			height: 44px;
+			justify-content: center;
+			border-radius: 50%;
+			padding: 0;
+		}
+
+		.date-control {
+			width: 320px;
+			justify-content: space-between;
+			padding: 0 14px;
+		}
+
+		.date-control .left {
+			display: inline-flex;
+			align-items: center;
+			gap: 10px;
+		}
+
+		.date-picker-anchor {
+			position: relative;
+			display: inline-flex;
+		}
+
+		.date-picker-anchor .date-control {
+			width: 320px;
+		}
+
+		.native-date-input {
+			position: absolute;
+			left: 0;
+			top: calc(100% + 2px);
+			opacity: 0;
+			pointer-events: none;
+			width: 0;
+			height: 0;
+		}
+
+		.text-btn {
+			padding: 0 16px;
+		}
+
+		.stats-btn {
+			border-color: rgba(37, 99, 235, 0.45);
+			color: var(--primary);
+			background: #fff;
+		}
+
+		.stats-btn i {
+			color: var(--primary);
+		}
+
+		.stats-btn:hover {
+			background: var(--primary-soft);
+			border-color: rgba(37, 99, 235, 0.7);
+		}
+
+		.sort-label {
+			color: var(--muted);
+			font-weight: 600;
+			white-space: nowrap;
+		}
+
+		.sort-control {
+			display: flex;
+			align-items: center;
+			padding: 0 12px;
+			gap: 8px;
+			min-width: 180px;
+			justify-content: space-between;
+			flex: 0 0 180px;
+		}
+
+		.sort-control select {
+			border: 0;
+			outline: none;
+			background: transparent;
+			font: inherit;
+			color: var(--text);
+			font-weight: 600;
+			-webkit-appearance: none;
+			appearance: none;
+			padding-right: 4px;
+			width: 100%;
+			min-width: 0;
+			flex: 1;
+			cursor: pointer;
+		}
+
+		.sort-control i {
+			pointer-events: none;
+		}
+
+		.tabs-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			padding: 14px 18px;
+			border-bottom: 1px solid var(--border);
+			background: #fff;
+		}
+
+		.tabs {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			min-width: 0;
+			overflow-x: auto;
+		}
+
+		.tab {
+			position: relative;
+			border: 1px solid transparent;
+			background: #fff;
+			color: #334155;
+			border-radius: 12px;
+			height: 42px;
+			padding: 0 14px;
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			font-weight: 700;
+			font-size: 0.92rem;
+			white-space: nowrap;
+			transition: background-color 0.2s ease, color 0.2s ease;
+		}
+
+		.tab .badge {
+			min-width: 22px;
+			height: 22px;
+			border-radius: 999px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 0.78rem;
+			font-weight: 700;
+			background: #f1f5f9;
+			color: #64748b;
+			padding: 0 7px;
+		}
+
+		.tab:hover {
+			background: var(--hover);
+		}
+
+		.tab.active {
+			background: var(--primary-soft);
+			color: var(--primary);
+		}
+
+		.tab.active .badge {
+			background: #dbeafe;
+			color: var(--primary);
+		}
+
+		.tab.active::after {
+			content: "";
+			position: absolute;
+			left: 10px;
+			right: 10px;
+			bottom: -15px;
+			height: 3px;
+			border-radius: 4px;
+			background: var(--primary);
+		}
+
+		.printed-counter {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			color: #64748b;
+			font-weight: 600;
+			white-space: nowrap;
+		}
+
+		.printed-counter i {
+			width: 17px;
+			height: 17px;
+		}
+
+		.content-area {
+			min-height: 460px;
+			background: #fff;
+		}
+
+		@media (max-width: 1280px) {
+			.toolbar {
+				flex-wrap: wrap;
+			}
+
+			.toolbar-right {
+				margin-left: auto;
+			}
+
+			.toolbar-left {
+				flex-wrap: wrap;
+			}
+		}
+
+		@media (max-width: 900px) {
+			.page {
+				padding: 22px 14px 28px;
+			}
+
+			.search-control,
+			.date-control,
+			.date-picker-anchor {
+				width: 100%;
+			}
+
+			.toolbar-left {
+				width: 100%;
+			}
+
+			.tabs-row {
+				align-items: flex-start;
+				flex-direction: column;
+			}
+		}
+	</style>
+</head>
+<body>
+	<main class="page">
+		<header class="header-row">
+			<div class="title-wrap">
+				<h1>Reports for today</h1>
+				
+			</div>
+		</header>
+
+		<section class="shell" aria-label="Reports dashboard">
+			<div class="toolbar" role="toolbar" aria-label="Report controls">
+				<div class="toolbar-left">
+					<label class="control search-control" aria-label="Search in page">
+						<i data-lucide="search"></i>
+						<input type="text" placeholder="Search in page" />
+					</label>
+
+					<button id="prevDayBtn" class="control circle-btn" type="button" aria-label="Previous day">
+						<i data-lucide="chevron-left"></i>
+					</button>
+
+					<div class="date-picker-anchor">
+						<button id="selectedDateControl" class="control date-control" type="button" aria-label="Selected date 03/08/2026">
+							<span class="left">
+								<i data-lucide="calendar-days"></i>
+								<span id="selectedDateText">03/08/2026</span>
+							</span>
+						</button>
+						<input id="nativeDatePicker" class="native-date-input" type="date" aria-label="Choose report date" />
+					</div>
+
+					<button id="todayBtn" class="control circle-btn" type="button" aria-label="Go to today">
+						<i data-lucide="chevron-right"></i>
+					</button>
+
+					<button class="control text-btn" type="button" aria-label="Go to">
+						<span>Go to</span>
+						<i data-lucide="chevron-down"></i>
+					</button>
+
+					<button class="control text-btn stats-btn" type="button" aria-label="Stats">
+						<i data-lucide="bar-chart-3"></i>
+						<span>Stats</span>
+					</button>
+				</div>
+
+				<div class="toolbar-right">
+					<label class="sort-label" for="sortOrder">Sort by:</label>
+					<div class="control sort-control" aria-label="Sort reports">
+						<select id="sortOrder" name="sortOrder" aria-label="Sort order">
+							<option value="oldest" selected>Oldest first</option>
+							<option value="recent">Recent first</option>
+						</select>
+					</div>
+				</div>
+			</div>
+
+			<div class="tabs-row">
+				<nav class="tabs" aria-label="Report status tabs">
+					<button class="tab active" type="button" aria-current="page">
+						<span>All</span><span class="badge">0</span>
+					</button>
+					<button class="tab" type="button">
+						<span>New</span><span class="badge">0</span>
+					</button>
+					<button class="tab" type="button">
+						<span>In progress</span><span class="badge">0</span>
+					</button>
+					<button class="tab" type="button">
+						<span>Final</span><span class="badge">0</span>
+					</button>
+					<button class="tab" type="button">
+						<span>Signed off</span><span class="badge">0</span>
+					</button>
+				</nav>
+
+				<div class="printed-counter" aria-label="Printed counter">
+					<i data-lucide="printer"></i>
+					<span>0/0 Printed</span>
+				</div>
+			</div>
+
+			<div class="content-area" aria-label="Report cards area"></div>
+		</section>
+	</main>
+
+	<script>
+
+		function formatDateYYYYMMDD(date) {
+			const day = String(date.getDate()).padStart(2, "0");
+			const month = String(date.getMonth() + 1).padStart(2, "0");
+			const year = date.getFullYear();
+			return year + "-" + month + "-" + day;
+		}
+
+		function parseDateYYYYMMDD(value) {
+			const parts = (value || "").split("-");
+			if (parts.length !== 3) {
+				return null;
+			}
+
+			const year = Number(parts[0]);
+			const month = Number(parts[1]);
+			const day = Number(parts[2]);
+			if (!year || !month || !day) {
+				return null;
+			}
+
+			const parsed = new Date(year, month - 1, day);
+			if (Number.isNaN(parsed.getTime())) {
+				return null;
+			}
+
+			return parsed;
+		}
+
+		function formatDateDDMMYYYY(date) {
+			const day = String(date.getDate()).padStart(2, "0");
+			const month = String(date.getMonth() + 1).padStart(2, "0");
+			const year = date.getFullYear();
+			return day + "/" + month + "/" + year;
+		}
+
+		function parseDateDDMMYYYY(value) {
+			const parts = (value || "").split("/");
+			if (parts.length !== 3) {
+				return null;
+			}
+
+			const day = Number(parts[0]);
+			const month = Number(parts[1]);
+			const year = Number(parts[2]);
+
+			if (!day || !month || !year) {
+				return null;
+			}
+
+			const parsed = new Date(year, month - 1, day);
+			if (Number.isNaN(parsed.getTime())) {
+				return null;
+			}
+
+			return parsed;
+		}
+
+		function moveDateByDays(dayDelta) {
+			const dateTextEl = document.getElementById("selectedDateText");
+			const dateControlEl = document.getElementById("selectedDateControl");
+			if (!dateTextEl || !dateControlEl) {
+				return;
+			}
+
+			const currentDate = parseDateDDMMYYYY(dateTextEl.textContent) || new Date();
+			currentDate.setDate(currentDate.getDate() + dayDelta);
+			updateSelectedDate(currentDate);
+		}
+
+		function updateSelectedDate(date) {
+			const dateTextEl = document.getElementById("selectedDateText");
+			const dateControlEl = document.getElementById("selectedDateControl");
+			const nativeDatePicker = document.getElementById("nativeDatePicker");
+			if (!dateTextEl || !dateControlEl) {
+				return;
+			}
+
+			const nextFormattedDate = formatDateDDMMYYYY(date);
+			dateTextEl.textContent = nextFormattedDate;
+			dateControlEl.setAttribute("aria-label", "Selected date " + nextFormattedDate);
+
+			if (nativeDatePicker) {
+				nativeDatePicker.value = formatDateYYYYMMDD(date);
+			}
+		}
+
+		function wireNativeDatePicker() {
+			const dateControlEl = document.getElementById("selectedDateControl");
+			const nativeDatePicker = document.getElementById("nativeDatePicker");
+			const dateTextEl = document.getElementById("selectedDateText");
+			if (!dateControlEl || !nativeDatePicker || !dateTextEl) {
+				return;
+			}
+
+			const currentDate = parseDateDDMMYYYY(dateTextEl.textContent) || new Date();
+			nativeDatePicker.value = formatDateYYYYMMDD(currentDate);
+
+			dateControlEl.addEventListener("click", function () {
+				const selectedDate = parseDateDDMMYYYY(dateTextEl.textContent) || new Date();
+				nativeDatePicker.value = formatDateYYYYMMDD(selectedDate);
+
+				if (typeof nativeDatePicker.showPicker === "function") {
+					try {
+						nativeDatePicker.showPicker();
+						return;
+					} catch (error) {
+						// Fall back to click-based picker open below.
+					}
+				}
+
+				nativeDatePicker.focus();
+				nativeDatePicker.click();
+			});
+
+			nativeDatePicker.addEventListener("change", function () {
+				const pickedDate = parseDateYYYYMMDD(nativeDatePicker.value);
+				if (!pickedDate) {
+					return;
+				}
+
+				updateSelectedDate(pickedDate);
+			});
+		}
+
+		function wireDateNavigation() {
+			const prevDayBtn = document.getElementById("prevDayBtn");
+			const todayBtn = document.getElementById("todayBtn");
+			if (!prevDayBtn) {
+				return;
+			}
+
+			prevDayBtn.addEventListener("click", function () {
+				moveDateByDays(-1);
+			});
+
+			if (todayBtn) {
+				todayBtn.addEventListener("click", function () {
+					updateSelectedDate(new Date());
+				});
+			}
+		}
+
+		lucide.createIcons()	;
+		wireNativeDatePicker();
+		wireDateNavigation();
+	</script>
+</body>
+</html>

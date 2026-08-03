@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Test categories</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet" />
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --border: #e5e7eb;
+            --primary: #2563eb;
+            --primary-soft: #eff6ff;
+            --surface: #f8fafc;
+            --banner: #f1f5f9;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Manrope", "SF Pro Text", "Segoe UI", sans-serif;
+        }
+
+        .page {
+            max-width: 1520px;
+            margin: 0 auto;
+            padding: 30px 28px 40px;
+        }
+
+        .header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(2rem, 2.7vw, 2.45rem);
+            line-height: 1.1;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            height: 44px;
+            padding: 0 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            background: #ffffff;
+            color: var(--text);
+            font-size: 0.92rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .btn i {
+            width: 16px;
+            height: 16px;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+        }
+
+        .btn:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #ffffff;
+        }
+
+        .btn-primary i {
+            color: #ffffff;
+        }
+
+        .btn-primary:hover {
+            background: #1d4ed8;
+            border-color: #1d4ed8;
+        }
+
+        .add-btn-wrap {
+            position: sticky;
+            top: 14px;
+            z-index: 5;
+        }
+
+        .shell {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+
+        .banner {
+            margin: 18px;
+            padding: 12px 14px;
+            border: 1px solid #d8e5f3;
+            border-radius: var(--radius-md);
+            background: var(--banner);
+            display: grid;
+            grid-template-columns: 1fr auto auto;
+            align-items: center;
+            gap: 12px;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .banner:hover {
+            background: #ebf2f9;
+            border-color: #cbddf0;
+        }
+
+        .banner-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .banner-left i {
+            width: 18px;
+            height: 18px;
+            color: #64748b;
+        }
+
+        .video-btn {
+            height: 38px;
+            padding: 0 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(37, 99, 235, 0.35);
+            background: #eaf2ff;
+            color: var(--primary);
+            font-size: 0.88rem;
+            font-weight: 700;
+            gap: 7px;
+        }
+
+        .video-btn i {
+            width: 15px;
+            height: 15px;
+            color: var(--primary);
+        }
+
+        .video-btn:hover {
+            background: #deebff;
+            border-color: rgba(37, 99, 235, 0.55);
+        }
+
+        .expand-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            border: 1px solid #d3deeb;
+            background: #f4f7fb;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .expand-btn i {
+            width: 16px;
+            height: 16px;
+            color: #64748b;
+        }
+
+        .expand-btn:hover {
+            background: #ecf2f9;
+            border-color: #c5d5e8;
+        }
+
+        .table-wrap {
+            padding: 0 18px 20px;
+        }
+
+        .table-shell {
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: auto;
+            max-height: 620px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 900px;
+        }
+
+        thead th {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            padding: 13px 12px;
+            background: var(--surface);
+            text-align: left;
+            font-size: 0.74rem;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: #475569;
+            border-bottom: 1px solid var(--border);
+        }
+
+        tbody td {
+            padding: 16px 12px;
+            font-size: 0.92rem;
+            color: #334155;
+            border-bottom: 1px solid #edf2f7;
+            vertical-align: middle;
+        }
+
+        tbody tr {
+            transition: background-color 0.2s ease;
+        }
+
+        tbody tr:hover {
+            background: #f8fafc;
+        }
+
+        .order-col {
+            width: 150px;
+        }
+
+        .order-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            font-weight: 700;
+            color: #64748b;
+        }
+
+        .drag-btn {
+            width: 28px;
+            height: 28px;
+            border: 1px solid #dbe2ec;
+            border-radius: 8px;
+            background: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .drag-btn i {
+            width: 15px;
+            height: 15px;
+            color: #64748b;
+        }
+
+        .drag-btn:hover {
+            border-color: #c4d0e1;
+            background: #f8fafc;
+        }
+
+        .name-col {
+            font-weight: 700;
+            color: #1f2937;
+        }
+
+        .action-col {
+            width: 300px;
+        }
+
+        .action-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .action-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 6px;
+            border-radius: 8px;
+            color: var(--primary);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 700;
+            transition: color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .action-link i {
+            width: 16px;
+            height: 16px;
+            color: var(--primary);
+        }
+
+        .action-link:hover {
+            background: #eef4ff;
+            color: #1d4ed8;
+        }
+
+        .action-link:hover i {
+            color: #1d4ed8;
+        }
+
+        @media (max-width: 1080px) {
+            .header-row {
+                flex-wrap: wrap;
+            }
+
+            .banner {
+                grid-template-columns: 1fr;
+                justify-items: start;
+            }
+
+            .expand-btn {
+                justify-self: end;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .page {
+                padding: 22px 14px 28px;
+            }
+
+            .banner,
+            .table-wrap {
+                margin-left: 12px;
+                margin-right: 12px;
+            }
+
+            .table-wrap {
+                padding: 0 0 16px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="page">
+        <header class="header-row">
+            <h1>Test categories</h1>
+            <div class="add-btn-wrap">
+                <button class="btn btn-primary" type="button" aria-label="Add new category">
+                    <i data-lucide="plus"></i>
+                    <span>Add new</span>
+                </button>
+            </div>
+        </header>
+
+        <section class="shell" aria-label="Test categories dashboard">
+
+
+            <div class="table-wrap">
+                <div class="table-shell" role="region" aria-label="Test categories table" tabindex="0">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Order</th>
+                                <th scope="col">Name</th>
+                                <th scope="col">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="order-col">
+                                    <div class="order-wrap">
+                                        <button class="drag-btn" type="button" aria-label="Reorder Haematology">
+                                            <i data-lucide="grip-vertical"></i>
+                                        </button>
+                                        <span>1.</span>
+                                    </div>
+                                </td>
+                                <td class="name-col">Haematology</td>
+                                <td class="action-col">
+                                    <div class="action-wrap">
+                                        <a class="action-link" href="#" aria-label="Edit Haematology">
+                                            <i data-lucide="pencil"></i>
+                                            <span>Edit</span>
+                                        </a>
+                                        <a class="action-link" href="#" aria-label="View tests in Haematology">
+                                            <i data-lucide="eye"></i>
+                                            <span>View tests</span>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td class="order-col">
+                                    <div class="order-wrap">
+                                        <button class="drag-btn" type="button" aria-label="Reorder Biochemistry">
+                                            <i data-lucide="grip-vertical"></i>
+                                        </button>
+                                        <span>2.</span>
+                                    </div>
+                                </td>
+                                <td class="name-col">Biochemistry</td>
+                                <td class="action-col">
+                                    <div class="action-wrap">
+                                        <a class="action-link" href="#" aria-label="Edit Biochemistry">
+                                            <i data-lucide="pencil"></i>
+                                            <span>Edit</span>
+                                        </a>
+                                        <a class="action-link" href="#" aria-label="View tests in Biochemistry">
+                                            <i data-lucide="eye"></i>
+                                            <span>View tests</span>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td class="order-col">
+                                    <div class="order-wrap">
+                                        <button class="drag-btn" type="button"
+                                            aria-label="Reorder Serology and Immunology">
+                                            <i data-lucide="grip-vertical"></i>
+                                        </button>
+                                        <span>3.</span>
+                                    </div>
+                                </td>
+                                <td class="name-col">Serology &amp; Immunology</td>
+                                <td class="action-col">
+                                    <div class="action-wrap">
+                                        <a class="action-link" href="#" aria-label="Edit Serology and Immunology">
+                                            <i data-lucide="pencil"></i>
+                                            <span>Edit</span>
+                                        </a>
+                                        <a class="action-link" href="#"
+                                            aria-label="View tests in Serology and Immunology">
+                                            <i data-lucide="eye"></i>
+                                            <span>View tests</span>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td class="order-col">
+                                    <div class="order-wrap">
+                                        <button class="drag-btn" type="button" aria-label="Reorder Clinical Pathology">
+                                            <i data-lucide="grip-vertical"></i>
+                                        </button>
+                                        <span>4.</span>
+                                    </div>
+                                </td>
+                                <td class="name-col">Clinical Pathology</td>
+                                <td class="action-col">
+                                    <div class="action-wrap">
+                                        <a class="action-link" href="#" aria-label="Edit Clinical Pathology">
+                                            <i data-lucide="pencil"></i>
+                                            <span>Edit</span>
+                                        </a>
+                                        <a class="action-link" href="#" aria-label="View tests in Clinical Pathology">
+                                            <i data-lucide="eye"></i>
+                                            <span>View tests</span>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td class="order-col">
+                                    <div class="order-wrap">
+                                        <button class="drag-btn" type="button" aria-label="Reorder Cytology">
+                                            <i data-lucide="grip-vertical"></i>
+                                        </button>
+                                        <span>5.</span>
+                                    </div>
+                                </td>
+                                <td class="name-col">Cytology</td>
+                                <td class="action-col">
+                                    <div class="action-wrap">
+                                        <a class="action-link" href="#" aria-label="Edit Cytology">
+                                            <i data-lucide="pencil"></i>
+                                            <span>Edit</span>
+                                        </a>
+                                        <a class="action-link" href="#" aria-label="View tests in Cytology">
+                                            <i data-lucide="eye"></i>
+                                            <span>View tests</span>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <td class="order-col">
+                                    <div class="order-wrap">
+                                        <button class="drag-btn" type="button" aria-label="Reorder Microbiology">
+                                            <i data-lucide="grip-vertical"></i>
+                                        </button>
+                                        <span>6.</span>
+                                    </div>
+                                </td>
+                                <td class="name-col">Microbiology</td>
+                                <td class="action-col">
+                                    <div class="action-wrap">
+                                        <a class="action-link" href="#" aria-label="Edit Microbiology">
+                                            <i data-lucide="pencil"></i>
+                                            <span>Edit</span>
+                                        </a>
+                                        <a class="action-link" href="#" aria-label="View tests in Microbiology">
+                                            <i data-lucide="eye"></i>
+                                            <span>View tests</span>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+
+</html>
