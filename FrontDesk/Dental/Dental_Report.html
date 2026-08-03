@@ -428,24 +428,34 @@ function editAppointment() {
 
         async function loadAppointments2() {
 
-            const startDate = getDatePickerValue('startDate');
-            const endDate = getDatePickerValue('endDate');
+            let startDate = getDatePickerValue('startDate');
+            let endDate = getDatePickerValue('endDate');
 
-            if (!startDate || !endDate) return;
-
-            const start = startDate + " 00:00:00";
-            const end = endDate + " 23:59:59";
-
-            const filter = `dentalappointment.treatmentdate >= '${start}'
-                                                                                   AND dentalappointment.treatmentdate <= '${end}'`;
+            // If dates not set, use today
+            if (!startDate || !endDate) {
+                const today = new Date().toISOString().split('T')[0];
+                if (!startDate) {
+                    document.getElementById('startDate').value = today;
+                    startDate = today;
+                }
+                if (!endDate) {
+                    document.getElementById('endDate').value = today;
+                    endDate = today;
+                }
+            }
 
             var joinCondition = "LEFT JOIN dentaldetails ON dentaldetails.id = dentalappointment.patientid";
 
             try {
-
-                const appointments = await DBHandler.fetchEntityRecords(
+                console.log('Loading appointments - startDate:', startDate, 'endDate:', endDate);
+                
+                // Try with date filter first
+                const filter = `CAST(dentalappointment.treatmentdate AS DATE) >= '${startDate}' AND CAST(dentalappointment.treatmentdate AS DATE) <= '${endDate}'`;
+                console.log('Trying with filter:', filter);
+                
+                let appointments = await DBHandler.fetchEntityRecords(
                     'dentalappointment',
-                    'dentalappointment.*, dentaldetails.name as PatientName,dentaldetails.uhid as uhid',
+                    'dentalappointment.id, dentalappointment.treatmentdate, dentalappointment.nextappointment, dentalappointment.treatment, dentalappointment.practitioner, dentalappointment.appointmenttype, dentalappointment.patientid, dentalappointment.createdon, dentalappointment.modifiedon, dentaldetails.name as PatientName, dentaldetails.uhid',
                     'dentalappointment.treatmentdate',
                     'desc',
                     filter, true,
@@ -453,30 +463,60 @@ function editAppointment() {
                     joinCondition
                 );
 
+                // Fallback: if no records found with filter, try without date filter
+                if (!appointments || appointments.length === 0) {
+                    console.warn('No appointments with date filter, fetching all records...');
+                    appointments = await DBHandler.fetchEntityRecords(
+                        'dentalappointment',
+                        'dentalappointment.id, dentalappointment.treatmentdate, dentalappointment.nextappointment, dentalappointment.treatment, dentalappointment.practitioner, dentalappointment.appointmenttype, dentalappointment.patientid, dentalappointment.createdon, dentalappointment.modifiedon, dentaldetails.name as PatientName, dentaldetails.uhid',
+                        'dentalappointment.treatmentdate',
+                        'desc',
+                        null, true,
+                        0,
+                        joinCondition
+                    );
+                }
+
+                console.log('Raw appointments data:', appointments);
                 appointmentsMain = appointments || [];
 
+                if (appointmentsMain.length === 0) {
+                    console.warn('No appointments found in database');
+                }
+
                 let serialNumber = 1;
+                const rows = appointmentsMain.map(a => {
+                    const row = {
+                        id: a.id || '',
+                        srno: serialNumber++,
+                        treatmentdate: a.treatmentdate ? new Date(a.treatmentdate) : null,
+                        nextappointment: a.nextappointment ? new Date(a.nextappointment) : null,
+                        treatment: a.treatment || '',
+                        practitioner: a.practitioner || '',
+                        createdon: a.createdon ? new Date(a.createdon) : null,
+                        modifiedon: a.modifiedon ? new Date(a.modifiedon) : null,
+                        PatientName: a.PatientName || 'Unknown Patient',
+                        appointmenttype: a.appointmenttype || '',
+                        patientid: a.patientid || '',
+                        uhid: a.uhid || ''
+                    };
+                    console.log('Mapped row:', row);
+                    return row;
+                });
 
-                const rows = appointmentsMain.map(a => ({
-                    id: a.id,
-                    srno: serialNumber++,
-                    treatmentdate: normalizeDate(a.treatmentdate),
-                    nextappointment: normalizeDate(a.nextappointment),
-                    treatment: a.treatment || '',
-                    practitioner: a.practitioner || '',
-                    createdon: normalizeDate(a.createdon),
-                    modifiedon: normalizeDate(a.modifiedon),
-                    PatientName: a.PatientName,
-                    appointmenttype: a.appointmenttype || '',
-                    patientid: a.patientid || '',
-                    uhid: a.uhid || ''
-                }));
-
-                grid.dataSource = rows;
-                grid.refresh();
+                console.log('Final rows for grid:', rows);
+                
+                if (grid) {
+                    grid.dataSource = rows;
+                    grid.refresh();
+                    console.log('Grid refreshed with', rows.length, 'records');
+                } else {
+                    console.error('Grid not initialized');
+                }
 
             } catch (err) {
                 console.error('Failed to load appointments:', err);
+                alert('Error loading appointments: ' + (err.message || err));
             }
         }
 
@@ -687,9 +727,16 @@ function editAppointment() {
         }
 
         $(document).ready(async () => {
+            console.log('Page ready - initializing...');
             applyDatePicker();
             initGrid(columns, 'patientAppointmentGrid');
-            loadAppointments2();
+            
+            // Give date pickers time to initialize
+            setTimeout(() => {
+                console.log('Loading appointments after date picker init');
+                loadAppointments2();
+            }, 500);
+            
             toggleNewColumnsRow(false);
             hideMedicalInfoOnlyUI();
             wireModalDismissButtons();
@@ -705,6 +752,7 @@ function editAppointment() {
                 patientId = document.getElementById('patientguid').value,
                 btn = event.target;
 
+            if (!patientId) return alert("Please search and select a patient");
             if (!appointmentDate) return alert("Please select appointment date");
             if (!treatment) return alert("Please enter treatment");
             if (!practitioner) return alert("Please select practitioner");
@@ -739,7 +787,8 @@ function editAppointment() {
                 document.getElementById('appointmentDate').ej2_instances[0].value = new Date();
                 document.getElementById('nextAppointment').ej2_instances[0].value = null;
 
-                loadAppointments2();
+                // Wait a moment for database to persist
+                setTimeout(() => loadAppointments2(), 500);
 
             } catch (err) {
                 console.error(err);
