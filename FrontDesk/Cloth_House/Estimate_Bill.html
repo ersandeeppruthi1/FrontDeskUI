@@ -23,7 +23,6 @@
     <script src="https://apisit.vsservices.in/JS/controls.js?id=081220258" type="module"></script>
     <script src="https://apisit.vsservices.in/JS/listcontrols.js?id=081220258" type="module"></script>
     <script src="https://apisit.vsservices.in/JS/formHandler.js?id=081220258" type="module"></script>
-    <script src="https://apisit.vsservices.in/JS/pageLoader.js?id=081220258" type="module"></script>
     <script src="https://apisit.vsservices.in/JS/Master/DBHandler.js?id=081220258" type="module"></script>
     <script src="https://apisit.vsservices.in/JS/VastuBill/VastuBillPDFExporter.js?id=081220258"></script>
 
@@ -287,6 +286,7 @@ function initializeSyncfusionDropdown(selector, placeholder) {
         filterQuery = `slidate >= '${sevenDaysAgo.toISOString().split("T")[0]}'`;
     }
 
+    try {
     await loadFreshDropdown(
         "packagingSlip",
         "id",
@@ -302,20 +302,27 @@ function initializeSyncfusionDropdown(selector, placeholder) {
     "#packagingSlip",
     "Select Packaging Slip"
 );
+    } catch (e) {
+        console.warn("loadPackagingSlipIntoDropdown failed:", e);
+    }
 }
 
 		async function loadCustomersIntoDropdown() {
 
-    await DropDownHelper.loadDropdown(
-        "customerSelect",
-        "id",
-        "name",
-        "billingcustomer",
-        "id,name",
-        "name",
-        "asc",
-        ""
-    );
+    try {
+        await DropDownHelper.loadDropdown(
+            "customerSelect",
+            "id",
+            "name",
+            "billingcustomer",
+            "id,name",
+            "name",
+            "asc",
+            ""
+        );
+    } catch (e) {
+        console.warn("loadCustomersIntoDropdown failed:", e);
+    }
 
     customerDropdown = initializeSyncfusionDropdown(
     "#customerSelect",
@@ -421,7 +428,7 @@ async function loadItemsIntoDropdown() {
 
 		function addPackagingItem() {
 			console.log("Adding packaging item...");
-			const packagingSlip = document.getElementById('packagingSlip').value;
+			const packagingSlip = packagingSlipDropdown ? packagingSlipDropdown.value : document.getElementById('packagingSlip').value;
 			if (!packagingSlip) {
 				alert("Please select a packaging slip.");
 				return;
@@ -905,7 +912,7 @@ async function loadItemsIntoDropdown() {
 					const dd = String(today.getDate()).padStart(2, '0');
 
 					formData["invoicedate"] = `${yyyy}-${mm}-${dd}`;
-					invoiceData.invoicinvoiceData.invoicedate = formData["invoicedate"];edate = formData["slipdate"];
+					invoiceData.invoicedate = formData["invoicedate"];
 
 				}
 				const addButton = document.getElementById('addToSummary');
