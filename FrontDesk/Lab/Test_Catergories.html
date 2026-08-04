@@ -29,6 +29,112 @@
             box-sizing: border-box;
         }
 
+        /* Modal */
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, .45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: .25s;
+            z-index: 1000;
+        }
+
+        .modal-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal {
+            width: 420px;
+            max-width: 92%;
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, .18);
+            overflow: hidden;
+            animation: popup .25s ease;
+        }
+
+        @keyframes popup {
+            from {
+                transform: translateY(20px) scale(.96);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 24px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            font-size: 22px;
+            font-weight: 800;
+        }
+
+        .close-btn {
+            width: 36px;
+            height: 36px;
+            border: none;
+            border-radius: 10px;
+            background: #f3f4f6;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .close-btn:hover {
+            background: #e5e7eb;
+        }
+
+        .modal-body {
+            padding: 24px;
+        }
+
+        .modal-body label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 700;
+            color: #374151;
+        }
+
+        .modal-body input {
+            width: 100%;
+            height: 44px;
+            padding: 0 14px;
+            border: 1px solid #d1d5db;
+            border-radius: 10px;
+            font-size: 15px;
+            outline: none;
+        }
+
+        .modal-body input:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, .15);
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 18px 24px;
+            border-top: 1px solid #e5e7eb;
+        }
+
         body {
             margin: 0;
             background: var(--bg);
@@ -361,11 +467,11 @@
 <body>
     <main class="page">
         <header class="header-row">
-            <h1>Test categories</h1>
+            <h1>Test Categories</h1>
             <div class="add-btn-wrap">
-                <button class="btn btn-primary" type="button" aria-label="Add new category">
+                <button class="btn btn-primary" id="openModal" type="button">
                     <i data-lucide="plus"></i>
-                    <span>Add new</span>
+                    <span>Add New</span>
                 </button>
             </div>
         </header>
@@ -536,7 +642,127 @@
         </section>
     </main>
 
+    <!-- Modal -->
+    <div class="modal-overlay" id="categoryModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>New Category</h2>
+
+                <button class="close-btn" id="closeModal">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <label for="categoryName">Name</label>
+                <input type="text" id="categoryName" placeholder="Enter category name">
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn" id="cancelBtn">Cancel</button>
+                <button class="btn btn-primary" id="saveBtn">
+                    Save
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
+        lucide.createIcons();
+
+        const modal = document.getElementById("categoryModal");
+        const openBtn = document.getElementById("openModal");
+        const closeBtn = document.getElementById("closeModal");
+        const cancelBtn = document.getElementById("cancelBtn");
+        const saveBtn = document.getElementById("saveBtn");
+        const input = document.getElementById("categoryName");
+
+        openBtn.addEventListener("click", () => {
+            modal.classList.add("show");
+            input.value = "";
+            setTimeout(() => input.focus(), 100);
+        });
+
+        function closeModal() {
+            modal.classList.remove("show");
+        }
+
+        closeBtn.addEventListener("click", closeModal);
+        cancelBtn.addEventListener("click", closeModal);
+
+        modal.addEventListener("click", (e) => {
+            if (e.target === modal) {
+                closeModal();
+            }
+        });
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                closeModal();
+            }
+        });
+
+        saveBtn.addEventListener("click", () => {
+            const name = input.value.trim();
+
+            // Check empty input
+            if (!name) {
+                alert("Please enter category name.");
+                input.focus();
+                return;
+            }
+
+            // Check duplicate category
+            const exists = [...document.querySelectorAll(".name-col")]
+                .some(td => td.textContent.trim().toLowerCase() === name.toLowerCase());
+
+            if (exists) {
+                alert("Category already exists.");
+                input.focus();
+                return;
+            }
+
+            // Create new row
+            const tbody = document.querySelector("table tbody");
+            const rowCount = tbody.querySelectorAll("tr").length;
+            const order = rowCount + 1;
+
+            const newRow = document.createElement("tr");
+
+            newRow.innerHTML = `
+        <td class="order-col">
+            <div class="order-wrap">
+                <button class="drag-btn" type="button">
+                    <i data-lucide="grip-vertical"></i>
+                </button>
+                <span>${order}.</span>
+            </div>
+        </td>
+
+        <td class="name-col">${name}</td>
+
+        <td class="action-col">
+            <div class="action-wrap">
+                <a class="action-link" href="#">
+                    <i data-lucide="pencil"></i>
+                    <span>Edit</span>
+                </a>
+
+                <a class="action-link" href="#">
+                    <i data-lucide="eye"></i>
+                    <span>View tests</span>
+                </a>
+            </div>
+        </td>
+    `;
+
+            tbody.appendChild(newRow);
+
+            lucide.createIcons();
+
+            closeModal();
+        });
+
         lucide.createIcons();
     </script>
 </body>
