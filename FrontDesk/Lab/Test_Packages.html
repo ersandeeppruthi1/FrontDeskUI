@@ -30,6 +30,88 @@
             box-sizing: border-box;
         }
 
+        .modal{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.45);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    z-index:9999;
+}
+
+.modal.show{
+    display:flex;
+}
+
+.modal-content{
+    width:700px;
+    max-width:95%;
+    background:#fff;
+    border-radius:16px;
+    padding:24px;
+    box-shadow:0 20px 60px rgba(0,0,0,.2);
+}
+
+.modal-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:20px;
+}
+
+.close-btn{
+    border:none;
+    background:none;
+    font-size:22px;
+    cursor:pointer;
+}
+
+.form-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:18px;
+}
+
+.form-group{
+    display:flex;
+    flex-direction:column;
+}
+
+.form-group:nth-child(4),
+.form-group:nth-child(5){
+    grid-column:1/3;
+}
+
+.form-group label{
+    font-weight:700;
+    margin-bottom:8px;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea{
+    border:1px solid #d1d5db;
+    border-radius:10px;
+    padding:12px;
+    font:inherit;
+    resize:vertical;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus{
+    outline:none;
+    border-color:#2563eb;
+}
+
+.modal-footer{
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+    margin-top:25px;
+}
+
         body {
             margin: 0;
             background: var(--bg);
@@ -444,10 +526,10 @@
     <main class="page">
         <header class="header-row">
             <h1>Test packages</h1>
-            <button class="btn btn-primary" type="button" aria-label="Add new test package">
-                <i data-lucide="plus"></i>
-                <span>Add new</span>
-            </button>
+            <button class="btn btn-primary" id="addPackageBtn" type="button">
+    <i data-lucide="plus"></i>
+    <span>Add new</span>
+</button>
         </header>
 
         <section class="shell" aria-label="Test packages dashboard">
@@ -501,10 +583,10 @@
                                 </td>
                                 <td class="action-cell">
                                     <div class="action-wrap">
-                                        <a class="edit-link" href="#" aria-label="Edit Anemia package">
-                                            <i data-lucide="pencil"></i>
-                                            <span>Edit</span>
-                                        </a>
+                                        <a href="#" class="edit-link">
+    <i data-lucide="pencil"></i>
+    <span>Edit</span>
+</a>
                                         <button class="menu-btn" type="button"
                                             aria-label="More actions for Anemia package">
                                             <i data-lucide="ellipsis-vertical"></i>
@@ -512,115 +594,209 @@
                                     </div>
                                 </td>
                             </tr>
-                            <tr>
-                                <td class="col-num">2</td>
-                                <td class="col-name">Antenatal Package</td>
-                                <td class="col-fee">Rs.100</td>
-                                <td class="col-gender">Both</td>
-                                <td>
-                                    <div class="truncate"
-                                        title="Hemoglobin, Blood Grouping, Thyroid Profile, HIV I and II, HBsAg, VDRL, Urine Routine">
-                                        Hemoglobin, Blood Grouping, Thyroid Profile, HIV I and II, HBsAg, VDRL, Urine
-                                        Routine...
-                                    </div>
-                                </td>
-                                <td class="action-cell">
-                                    <div class="action-wrap">
-                                        <a class="edit-link" href="#" aria-label="Edit Antenatal Package">
-                                            <i data-lucide="pencil"></i>
-                                            <span>Edit</span>
-                                        </a>
-                                        <button class="menu-btn" type="button"
-                                            aria-label="More actions for Antenatal Package">
-                                            <i data-lucide="ellipsis-vertical"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="col-num">3</td>
-                                <td class="col-name">Arthritis Package</td>
-                                <td class="col-fee">Rs.100</td>
-                                <td class="col-gender">Both</td>
-                                <td>
-                                    <div class="truncate"
-                                        title="Rheumatoid Factor, Uric Acid, ESR, Anti-CCP, CRP, Vitamin D, Calcium, Phosphorus">
-                                        Rheumatoid Factor, Uric Acid, ESR, Anti-CCP, CRP, Vitamin D, Calcium,
-                                        Phosphorus...
-                                    </div>
-                                </td>
-                                <td class="action-cell">
-                                    <div class="action-wrap">
-                                        <a class="edit-link" href="#" aria-label="Edit Arthritis Package">
-                                            <i data-lucide="pencil"></i>
-                                            <span>Edit</span>
-                                        </a>
-                                        <button class="menu-btn" type="button"
-                                            aria-label="More actions for Arthritis Package">
-                                            <i data-lucide="ellipsis-vertical"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="col-num">4</td>
-                                <td class="col-name">Bad Obstetric History (BOH)</td>
-                                <td class="col-fee">Rs.100</td>
-                                <td class="col-gender">Both</td>
-                                <td>
-                                    <div class="truncate"
-                                        title="TORCH Profile, Thyroid Profile, HbA1c, Lupus Anticoagulant, Anticardiolipin Antibodies">
-                                        TORCH Profile, Thyroid Profile, HbA1c, Lupus Anticoagulant, Anticardiolipin
-                                        Antibodies...
-                                    </div>
-                                </td>
-                                <td class="action-cell">
-                                    <div class="action-wrap">
-                                        <a class="edit-link" href="#" aria-label="Edit Bad Obstetric History package">
-                                            <i data-lucide="pencil"></i>
-                                            <span>Edit</span>
-                                        </a>
-                                        <button class="menu-btn" type="button"
-                                            aria-label="More actions for Bad Obstetric History package">
-                                            <i data-lucide="ellipsis-vertical"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="col-num">5</td>
-                                <td class="col-name">CBC with GBP</td>
-                                <td class="col-fee">Rs.100</td>
-                                <td class="col-gender">Both</td>
-                                <td>
-                                    <div class="truncate"
-                                        title="Complete Blood Count with Differential, Peripheral Smear, Platelet Indices, ESR and Reticulocyte Count">
-                                        Complete Blood Count with Differential, Peripheral Smear, Platelet Indices, ESR
-                                        and Reticulocyte Count...
-                                    </div>
-                                </td>
-                                <td class="action-cell">
-                                    <div class="action-wrap">
-                                        <a class="edit-link" href="#" aria-label="Edit CBC with GBP">
-                                            <i data-lucide="pencil"></i>
-                                            <span>Edit</span>
-                                        </a>
-                                        <button class="menu-btn" type="button"
-                                            aria-label="More actions for CBC with GBP">
-                                            <i data-lucide="ellipsis-vertical"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
+                             
                         </tbody>
                     </table>
                 </div>
             </div>
         </section>
     </main>
+<!-- Add Package Modal -->
+<div class="modal" id="packageModal">
+    <div class="modal-content">
 
-    <script>
+        <div class="modal-header">
+            <h2>Add Test Package</h2>
+
+            <button class="close-btn" id="closeModal">
+                ✕
+            </button>
+        </div>
+
+        <div class="form-grid">
+
+            <div class="form-group">
+                <label>Package Name</label>
+                <input type="text" id="packageName">
+            </div>
+
+            <div class="form-group">
+                <label>Fee</label>
+                <input type="number" id="fee">
+            </div>
+
+            <div class="form-group">
+                <label>Bill Only For Gender</label>
+                <select id="gender">
+                    <option value="Both">Both</option>
+                    <option value="Men">Men</option>
+                    <option value="Women">Women</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Tests</label>
+                <textarea rows="4" id="tests"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Panels</label>
+                <textarea rows="4" id="panels"></textarea>
+            </div>
+
+        </div>
+
+        <div class="modal-footer">
+            <button class="btn" id="cancelBtn">Cancel</button>
+            <button class="btn btn-primary" id="saveBtn">
+                Save
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<script>
+
+    let editingRow = null;
+
+    const tbody = document.querySelector("tbody");
+
+document.getElementById("saveBtn").addEventListener("click", function () {
+
+    const name = document.getElementById("packageName").value.trim();
+    const fee = document.getElementById("fee").value.trim();
+    const gender = document.getElementById("gender").value;
+    const tests = document.getElementById("tests").value.trim();
+    const panels = document.getElementById("panels").value.trim();
+
+    if (!name || !fee) {
+        alert("Please fill all required fields.");
+        return;
+    }
+
+    const rowCount = tbody.rows.length + 1;
+
+    const included = [tests, panels]
+        .filter(x => x)
+        .join(", ");
+
+    const row = document.createElement("tr");
+
+    row.innerHTML = `
+        <td class="col-num">${rowCount}</td>
+        <td class="col-name">${name}</td>
+        <td class="col-fee">Rs.${fee}</td>
+        <td class="col-gender">${gender}</td>
+        <td>
+            <div class="truncate" title="${included}">
+                ${included || "-"}
+            </div>
+        </td>
+        <td class="action-cell">
+            <div class="action-wrap">
+                <a class="edit-link" href="#">
+                    <i data-lucide="pencil"></i>
+                    <span>Edit</span>
+                </a>
+
+                <button class="menu-btn">
+                    <i data-lucide="ellipsis-vertical"></i>
+                </button>
+            </div>
+        </td>
+    `;
+
+    tbody.appendChild(row);
+
+    // Re-render Lucide icons
+    lucide.createIcons();
+
+    // Update badge count
+    document.querySelector(".badge").textContent = tbody.rows.length;
+
+    // Clear form
+    document.getElementById("packageName").value = "";
+    document.getElementById("fee").value = "";
+    document.getElementById("gender").value = "Both";
+    document.getElementById("tests").value = "";
+    document.getElementById("panels").value = "";
+
+    // Close modal
+    document.getElementById("packageModal").classList.remove("show");
+});
+
+const modal = document.getElementById("packageModal");
+
+document.getElementById("addPackageBtn").onclick = () => {
+    modal.classList.add("show");
+};
+
+document.getElementById("closeModal").onclick = () => {
+    modal.classList.remove("show");
+};
+
+document.getElementById("cancelBtn").onclick = () => {
+    modal.classList.remove("show");
+};
+
+window.onclick = function(e){
+    if(e.target === modal){
+        modal.classList.remove("show");
+    }
+};
+
+document.getElementById("saveBtn").onclick = function(){
+
+    const data = {
+        name: document.getElementById("packageName").value,
+        fee: document.getElementById("fee").value,
+        gender: document.getElementById("gender").value,
+        tests: document.getElementById("tests").value,
+        panels: document.getElementById("panels").value
+    };
+
+    console.log(data);
+
+    alert("Package Saved Successfully");
+
+    modal.classList.remove("show");
+};
+    
         lucide.createIcons();
+
+        document.addEventListener("click", function (e) {
+
+    const editBtn = e.target.closest(".edit-link");
+
+    if (!editBtn) return;
+
+    e.preventDefault();
+
+    editingRow = editBtn.closest("tr");
+
+    document.getElementById("packageName").value =
+        editingRow.cells[1].innerText;
+
+    document.getElementById("fee").value =
+        editingRow.cells[2].innerText.replace("Rs.", "");
+
+    document.getElementById("gender").value =
+        editingRow.cells[3].innerText;
+
+    document.getElementById("tests").value =
+        editingRow.cells[4].querySelector(".truncate").innerText;
+
+    document.getElementById("panels").value = "";
+
+    document.querySelector(".modal-header h2").innerText =
+        "Edit Test Package";
+
+    document.getElementById("saveBtn").innerText = "Update";
+
+    document.getElementById("packageModal").classList.add("show");
+
+});
     </script>
 </body>
 
