@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Add Test Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+	:root{
+		--primary:#2563EB;
+		--primary-dark:#1D4ED8;
+		--primary-light:#EFF6FF;
+		--border:#E5E7EB;
+		--border-strong:#D1D5DB;
+		--text:#111827;
+		--text-muted:#6B7280;
+		--text-faint:#9CA3AF;
+		--bg:#F9FAFB;
+		--danger:#DC2626;
+		--radius:8px;
+		--shadow-sm:0 1px 2px rgba(16,24,40,.05);
+		--shadow-md:0 4px 12px rgba(16,24,40,.08);
+		--shadow-lg:0 20px 40px rgba(16,24,40,.16);
+	}
+
+	*{ box-sizing:border-box; }
+	html,body{ margin:0; padding:0; }
+	body{
+		font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+		background:#fff;
+		color:var(--text);
+		-webkit-font-smoothing:antialiased;
+	}
+
+	.page{
+		max-width:980px;
+		margin:0 auto;
+		padding:28px 24px 86px;
+	}
+
+	.breadcrumb{
+		display:flex;
+		align-items:center;
+		gap:8px;
+		font-size:14px;
+		margin-bottom:20px;
+	}
+
+	.breadcrumb a{
+		color:var(--primary);
+		text-decoration:none;
+		font-weight:500;
+	}
+
+	.breadcrumb a:hover{ text-decoration:underline; color:var(--primary-dark); }
+	.breadcrumb .sep{ color:var(--text-faint); display:flex; }
+	.breadcrumb .current{ color:var(--text-muted); }
+
+	.header h1{
+		margin:0;
+		font-size:28px;
+		font-weight:700;
+		letter-spacing:-0.02em;
+		color:#0F172A;
+	}
+
+	.header p{
+		margin:8px 0 0;
+		font-size:14px;
+		color:var(--text-muted);
+		line-height:1.55;
+		max-width:700px;
+	}
+
+	.divider{
+		margin:20px 0 26px;
+		border:none;
+		border-top:1px solid var(--border);
+	}
+
+	.form{
+		display:grid;
+		gap:18px;
+	}
+
+	.form-grid{
+		display:grid;
+		grid-template-columns:1fr 1fr;
+		gap:16px;
+	}
+
+	.field{
+		display:flex;
+		flex-direction:column;
+		gap:7px;
+	}
+
+	.field.wide{ grid-column:1 / -1; }
+
+	.field label{
+		font-size:14px;
+		font-weight:600;
+		color:#1F2937;
+	}
+
+	.input,
+	.textarea{
+		width:100%;
+		border:1px solid var(--border);
+		border-radius:8px;
+		font-family:inherit;
+		font-size:14px;
+		color:var(--text);
+		background:#fff;
+		outline:none;
+		transition:border-color .15s ease, box-shadow .15s ease;
+	}
+
+	.input{ height:44px; padding:0 14px; }
+
+	.textarea{
+		min-height:88px;
+		padding:12px 14px;
+		resize:vertical;
+	}
+
+	.input::placeholder,
+	.textarea::placeholder{ color:var(--text-faint); }
+
+	.input:focus,
+	.textarea:focus{
+		border-color:var(--primary);
+		box-shadow:0 0 0 3px rgba(37,99,235,0.12);
+	}
+
+	.has-error{
+		border-color:var(--danger) !important;
+	}
+
+	.error-text{
+		display:none;
+		font-size:12px;
+		color:var(--danger);
+		margin-top:2px;
+	}
+
+	.error-text.show{ display:block; }
+
+	.hint{
+		font-size:12px;
+		color:var(--text-faint);
+	}
+
+	.check-row{
+		display:flex;
+		align-items:center;
+		gap:10px;
+		font-size:14px;
+		color:var(--text);
+	}
+
+	.check-row input{
+		width:16px;
+		height:16px;
+		accent-color:var(--primary);
+	}
+
+	.actions{
+		display:flex;
+		gap:12px;
+		margin-top:2px;
+	}
+
+	.btn{
+		height:44px;
+		border-radius:8px;
+		border:1px solid transparent;
+		font-family:inherit;
+		font-size:14px;
+		font-weight:600;
+		padding:0 22px;
+		cursor:pointer;
+		transition:all .15s ease;
+	}
+
+	.btn-primary{
+		background:var(--primary);
+		color:#fff;
+		box-shadow:var(--shadow-sm);
+	}
+
+	.btn-primary:hover{
+		background:var(--primary-dark);
+		box-shadow:var(--shadow-md);
+		transform:translateY(-1px);
+	}
+
+	.btn-secondary{
+		background:#fff;
+		border-color:var(--border-strong);
+		color:var(--text);
+	}
+
+	.btn-secondary:hover{ background:var(--bg); }
+
+	.toast{
+		position:fixed;
+		left:50%;
+		bottom:24px;
+		transform:translateX(-50%) translateY(16px);
+		background:#111827;
+		color:#fff;
+		border-radius:8px;
+		padding:13px 18px;
+		font-size:14px;
+		font-weight:500;
+		box-shadow:var(--shadow-lg);
+		opacity:0;
+		pointer-events:none;
+		transition:all .25s ease;
+	}
+
+	.toast.show{
+		opacity:1;
+		transform:translateX(-50%) translateY(0);
+	}
+
+	@media (max-width:760px){
+		.page{ padding:20px 16px 72px; }
+		.form-grid{ grid-template-columns:1fr; }
+		.actions{ flex-direction:column-reverse; }
+		.actions .btn{ width:100%; }
+	}
+</style>
+</head>
+<body>
+	<div class="page">
+		<nav class="breadcrumb">
+			<a href="Test_Panels.html">Test Panels</a>
+			<span class="sep">
+				<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
+			</span>
+			<span class="current" id="crumbCurrent">Add new</span>
+		</nav>
+
+		<div class="header">
+			<h1 id="pageTitle">Add new test panel</h1>
+			<p>Define panel details, add the tests included in the bundle, and choose whether the panel should appear in the rate list.</p>
+		</div>
+
+		<hr class="divider" />
+
+		<form class="form" id="panelForm" novalidate>
+			<div class="form-grid">
+				<div class="field">
+					<label for="panelName">Panel name</label>
+					<input class="input" id="panelName" type="text" placeholder="Enter panel name" />
+					<span class="error-text" id="panelNameError">Panel name is required.</span>
+				</div>
+
+				<div class="field">
+					<label for="department">Department</label>
+					<input class="input" id="department" type="text" placeholder="Enter department" />
+					<span class="error-text" id="departmentError">Department is required.</span>
+				</div>
+
+				<div class="field">
+					<label for="rate">Rate</label>
+					<input class="input" id="rate" type="number" min="1" step="1" placeholder="Enter panel rate" />
+					<span class="error-text" id="rateError">Rate must be a positive number.</span>
+				</div>
+
+				<div class="field">
+					<label for="ratelistEntries">Ratelist entries</label>
+					<input class="input" id="ratelistEntries" type="text" placeholder="Antenatal Package, Cardiac Package" />
+					<span class="hint">Optional comma-separated package references.</span>
+				</div>
+
+				<div class="field wide">
+					<label for="includedTests">Included tests</label>
+					<textarea class="textarea" id="includedTests" placeholder="Complete Blood Count (CBC), ESR (Erythrocyte Sedimentation Rate)"></textarea>
+					<span class="hint">Add one or more comma-separated test names.</span>
+					<span class="error-text" id="includedTestsError">Please add at least one test.</span>
+				</div>
+
+				<div class="field wide">
+					<label class="check-row" for="inRatelist">
+						<input id="inRatelist" type="checkbox" checked />
+						Visible in ratelist
+					</label>
+				</div>
+			</div>
+
+			<div class="actions">
+				<button type="submit" class="btn btn-primary" id="saveBtn">Save Panel</button>
+				<button type="button" class="btn btn-secondary" id="cancelBtn">Cancel</button>
+			</div>
+		</form>
+	</div>
+
+	<div class="toast" id="toast">Panel saved successfully</div>
+
+<script>
+	const STORAGE_KEY = 'TestPanels';
+	const DEFAULT_PANELS = [
+		{ id: 1, name: 'CBC with Absolute Counts', dept: 'Hematology', rate: 450, tests: ['Complete Blood Count (CBC)', 'ESR (Erythrocyte Sedimentation Rate)', 'Prothrombin Time (PT/INR)'], ratelistEntries: ['Antenatal Package', 'Cardiac Package', 'Dialysis Package'], inRatelist: true },
+		{ id: 2, name: 'Cardio Metabolic Panel', dept: 'Biochemistry', rate: 620, tests: ['Lipid Profile', 'Fasting Blood Sugar', 'HbA1c', 'C-Reactive Protein'], ratelistEntries: ['Diabetes Package', 'Corporate Wellness'], inRatelist: true },
+		{ id: 3, name: 'Fever Evaluation Panel', dept: 'Serology', rate: 540, tests: ['Widal Test', 'C-Reactive Protein', 'Complete Blood Count (CBC)'], ratelistEntries: ['Emergency Fever Package'], inRatelist: true },
+		{ id: 4, name: 'Thyroid Plus Panel', dept: 'Endocrinology', rate: 580, tests: ['Thyroid Stimulating Hormone', 'Vitamin D (25-OH)', 'Vitamin B12'], ratelistEntries: ['Executive Health Package', 'Women Wellness'], inRatelist: true },
+		{ id: 5, name: 'Renal Monitoring Panel', dept: 'Biochemistry', rate: 490, tests: ['Kidney Function Test', 'Serum Electrolytes', 'Urine Routine & Microscopy'], ratelistEntries: ['Nephro Follow-up'], inRatelist: true },
+		{ id: 6, name: 'Antenatal Essential Panel', dept: 'Obstetrics', rate: 760, tests: ['Blood Group & Rh Typing', 'Urine Routine & Microscopy', 'HIV I & II Antibody'], ratelistEntries: ['Antenatal Package'], inRatelist: true },
+		{ id: 7, name: 'Liver and Nutrition Panel', dept: 'Biochemistry', rate: 650, tests: ['Liver Function Test', 'Vitamin D (25-OH)', 'Vitamin B12'], ratelistEntries: [], inRatelist: false },
+		{ id: 8, name: 'Senior Screening Panel', dept: 'Wellness', rate: 880, tests: ['Complete Blood Count (CBC)', 'Kidney Function Test', 'Liver Function Test', 'Lipid Profile'], ratelistEntries: [], inRatelist: false }
+	];
+
+	const $ = (id) => document.getElementById(id);
+	const params = new URLSearchParams(window.location.search);
+	const isEditMode = params.get('mode') === 'edit';
+	const editPanelId = Number(params.get('panel'));
+
+	function loadPanels(){
+		try {
+			const raw = localStorage.getItem(STORAGE_KEY);
+			if (raw) return JSON.parse(raw);
+		} catch (err) { /* fall through */ }
+		localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PANELS));
+		return DEFAULT_PANELS;
+	}
+
+	function savePanels(panels){
+		localStorage.setItem(STORAGE_KEY, JSON.stringify(panels));
+	}
+
+	function parseCommaList(value){
+		return value.split(',').map(item => item.trim()).filter(Boolean);
+	}
+
+	function showToast(msg){
+		$('toast').textContent = msg;
+		$('toast').classList.add('show');
+		setTimeout(() => $('toast').classList.remove('show'), 2200);
+	}
+
+	function setFieldError(inputId, errorId, show){
+		$(inputId).classList.toggle('has-error', show);
+		$(errorId).classList.toggle('show', show);
+	}
+
+	function hydrateEditMode(){
+		if (!isEditMode || !Number.isFinite(editPanelId)) return;
+		const panels = loadPanels();
+		const panel = panels.find(p => Number(p.id) === editPanelId);
+		if (!panel) return;
+
+		$('pageTitle').textContent = 'Edit test panel';
+		$('crumbCurrent').textContent = 'Edit';
+		$('saveBtn').textContent = 'Save changes';
+		document.title = 'Edit Test Panel';
+
+		$('panelName').value = panel.name || '';
+		$('department').value = panel.dept || '';
+		$('rate').value = panel.rate != null ? panel.rate : '';
+		$('ratelistEntries').value = (panel.ratelistEntries || []).join(', ');
+		$('includedTests').value = (panel.tests || []).join(', ');
+		$('inRatelist').checked = !!panel.inRatelist;
+	}
+
+	function validateForm(){
+		const name = $('panelName').value.trim();
+		const dept = $('department').value.trim();
+		const rate = Number($('rate').value);
+		const tests = parseCommaList($('includedTests').value);
+
+		const nameValid = !!name;
+		const deptValid = !!dept;
+		const rateValid = Number.isFinite(rate) && rate > 0;
+		const testsValid = tests.length > 0;
+
+		setFieldError('panelName', 'panelNameError', !nameValid);
+		setFieldError('department', 'departmentError', !deptValid);
+		setFieldError('rate', 'rateError', !rateValid);
+		$('includedTests').classList.toggle('has-error', !testsValid);
+		$('includedTestsError').classList.toggle('show', !testsValid);
+
+		return nameValid && deptValid && rateValid && testsValid;
+	}
+
+	function submitForm(e){
+		e.preventDefault();
+		if (!validateForm()) return;
+
+		const name = $('panelName').value.trim();
+		const dept = $('department').value.trim();
+		const rate = Number($('rate').value);
+		const tests = parseCommaList($('includedTests').value);
+		const ratelistEntries = parseCommaList($('ratelistEntries').value);
+		const inRatelist = $('inRatelist').checked;
+
+		const panels = loadPanels();
+		const payload = { name, dept, rate, tests, ratelistEntries, inRatelist };
+
+		if (isEditMode && Number.isFinite(editPanelId)){
+			const idx = panels.findIndex(p => Number(p.id) === editPanelId);
+			if (idx > -1){
+				panels[idx] = { ...panels[idx], ...payload };
+			} else {
+				const nextId = panels.reduce((max, p) => Math.max(max, Number(p.id) || 0), 0) + 1;
+				panels.push({ id: nextId, ...payload });
+			}
+		} else {
+			const nextId = panels.reduce((max, p) => Math.max(max, Number(p.id) || 0), 0) + 1;
+			panels.push({ id: nextId, ...payload });
+		}
+
+		savePanels(panels);
+		showToast(isEditMode ? 'Panel updated successfully' : 'Panel created successfully');
+		setTimeout(() => {
+			window.location.href = 'Test_Panels.html';
+		}, 800);
+	}
+
+	function init(){
+		hydrateEditMode();
+
+		$('panelName').addEventListener('input', () => setFieldError('panelName', 'panelNameError', false));
+		$('department').addEventListener('input', () => setFieldError('department', 'departmentError', false));
+		$('rate').addEventListener('input', () => setFieldError('rate', 'rateError', false));
+		$('includedTests').addEventListener('input', () => {
+			$('includedTests').classList.remove('has-error');
+			$('includedTestsError').classList.remove('show');
+		});
+
+		$('panelForm').addEventListener('submit', submitForm);
+		$('cancelBtn').addEventListener('click', () => {
+			window.location.href = 'Test_Panels.html';
+		});
+	}
+
+	init();
+</script>
+</body>
+</html>
