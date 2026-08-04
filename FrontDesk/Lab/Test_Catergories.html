@@ -677,9 +677,16 @@
         const saveBtn = document.getElementById("saveBtn");
         const input = document.getElementById("categoryName");
 
+        let editingRow = null;
+        const modalTitle = document.querySelector(".modal-header h2");
+
         openBtn.addEventListener("click", () => {
-            modal.classList.add("show");
+            editingRow = null;
+            modalTitle.textContent = "New Category";
+            saveBtn.textContent = "Save";
             input.value = "";
+            modal.classList.add("show");
+
             setTimeout(() => input.focus(), 100);
         });
 
@@ -700,6 +707,28 @@
             if (e.key === "Escape") {
                 closeModal();
             }
+        });
+
+        document.addEventListener("click", function (e) {
+
+            const editBtn = e.target.closest(".action-link");
+
+            if (!editBtn) return;
+
+            if (editBtn.textContent.trim() !== "Edit") return;
+
+            e.preventDefault();
+
+            editingRow = editBtn.closest("tr");
+
+            input.value = editingRow.querySelector(".name-col").textContent.trim();
+
+            modalTitle.textContent = "Edit Category";
+            saveBtn.textContent = "Update";
+
+            modal.classList.add("show");
+
+            setTimeout(() => input.focus(), 100);
         });
 
         saveBtn.addEventListener("click", () => {
@@ -724,6 +753,23 @@
 
             // Create new row
             const tbody = document.querySelector("table tbody");
+
+            // If editing, update the existing row
+            if (editingRow) {
+
+                editingRow.querySelector(".name-col").textContent = name;
+
+                editingRow = null;
+
+                modalTitle.textContent = "New Category";
+                saveBtn.textContent = "Save";
+
+                closeModal();
+
+                return;
+            }
+
+            // Otherwise create a new row
             const rowCount = tbody.querySelectorAll("tr").length;
             const order = rowCount + 1;
 
