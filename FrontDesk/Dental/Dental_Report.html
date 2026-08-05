@@ -63,21 +63,39 @@
     <script src="https://cdn.syncfusion.com/ej2/32.1.19/dist/ej2.min.js" type="text/javascript"></script>
     <script src="https://cdn.syncfusion.com/ej2/syncfusion-helper.js" type="text/javascript"></script>
 </head>
-<body>
-<div class="container2">
-        <div class="toolbar toolbar-spacing">
+<body class="dental-report-page">
+<div class="container2 report-shell">
+        <div class="report-header">
+            <div>
+                <h1 class="report-title">Dental Appointments</h1>
+                <p class="report-subtitle">Track treatment visits, next follow-ups, and practitioner activity.</p>
+            </div>
+        </div>
+
+        <div class="toolbar toolbar-spacing filter-panel">
             <div class="row g-3 align-items-end">
-                <div class="col-sm-6 col-md-3">
+                <div class="col-sm-6 col-lg-3">
                     <label for="startDate">From date</label>
                     <input id="startDate" class="form-control" datatype="date" defaultvalue="currentDate" onchange="loadAppointments2()">
                 </div>
-                <div class="col-sm-6 col-md-3">
+                <div class="col-sm-6 col-lg-3">
                     <label for="endDate">To date</label>
                     <input id="endDate" class="form-control" datatype="date" defaultvalue="currentDate" onchange="loadAppointments2()">
                 </div>
+                <div class="col-12 col-lg-6">
+                    <div class="quick-range-wrap">
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="setDateRange('today')">Today</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="setDateRange('week')">This Week</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="setDateRange('month')">This Month</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="loadAppointments2()">Apply</button>
+                    </div>
+                </div>
             </div>
         </div>
-        <div id="patientAppointmentGrid"></div>
+
+        <div class="grid-card">
+            <div id="patientAppointmentGrid"></div>
+        </div>
     </div>
 
     <div class="modal fade" id="appointmentModal" tabindex="-1" aria-hidden="true">
@@ -526,6 +544,51 @@ function editAppointment() {
             return isNaN(d) ? null : d;
         }
 
+        function formatDateForInput(date) {
+            if (!date || isNaN(date)) {
+                return '';
+            }
+
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function setDateFieldValue(fieldId, date) {
+            const el = document.getElementById(fieldId);
+            if (!el) {
+                return;
+            }
+
+            if (el.ej2_instances && el.ej2_instances[0]) {
+                el.ej2_instances[0].value = date;
+                return;
+            }
+
+            el.value = formatDateForInput(date);
+        }
+
+        function setDateRange(type) {
+            const today = new Date();
+            const start = new Date(today);
+            const end = new Date(today);
+
+            if (type === 'week') {
+                const day = start.getDay();
+                const diff = day === 0 ? -6 : 1 - day;
+                start.setDate(start.getDate() + diff);
+            }
+
+            if (type === 'month') {
+                start.setDate(1);
+            }
+
+            setDateFieldValue('startDate', start);
+            setDateFieldValue('endDate', end);
+            loadAppointments2();
+        }
+
         function toggleNewColumnsRow(show) {
             const row = document.getElementById('newColumnsRow');
             if (!row) {
@@ -841,21 +904,124 @@ function editAppointment() {
     </script>
 
     <style>
+        :root {
+            --report-bg: linear-gradient(180deg, #f4f8ff 0%, #eef7f1 100%);
+            --card-bg: #ffffff;
+            --card-border: #dbe5f0;
+            --title-color: #17324d;
+            --muted-text: #607991;
+            --accent-color: #0d6efd;
+        }
+
+        .dental-report-page {
+            background: var(--report-bg);
+            min-height: 100vh;
+            padding: 18px 10px;
+        }
+
+        .report-shell {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .report-header {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 16px 18px;
+            margin-bottom: 12px;
+            box-shadow: 0 8px 18px rgba(16, 42, 67, 0.06);
+        }
+
+        .report-title {
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: var(--title-color);
+            letter-spacing: 0.2px;
+        }
+
+        .report-subtitle {
+            margin: 6px 0 0;
+            color: var(--muted-text);
+            font-size: 0.95rem;
+        }
+
+        .filter-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 14px 16px;
+            box-shadow: 0 8px 18px rgba(16, 42, 67, 0.06);
+        }
+
         .toolbar-spacing {
-            margin-bottom: 10px;
+            margin-bottom: 12px;
+        }
+
+        .toolbar label,
+        #appointmentForm label {
+            font-weight: 600;
+            color: #2d4155;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+        }
+
+        .quick-range-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: flex-start;
         }
 
         .hidden-field {
             display: none;
         }
 
+        .grid-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 10px 10px 2px;
+            overflow: hidden;
+            box-shadow: 0 10px 20px rgba(16, 42, 67, 0.06);
+        }
+
         #patientAppointmentGrid_toolbarItems {
-            height: 10px !important;
+            min-height: 44px !important;
+            align-items: center !important;
+            padding-top: 2px;
+            padding-bottom: 2px;
+        }
+
+        #appointmentModal .modal-content {
+            border: 0;
+            border-radius: 14px;
+            overflow: hidden;
+        }
+
+        #appointmentModal .modal-header {
+            border-bottom: 1px solid #e9eef5;
+            background: #f8fbff;
+        }
+
+        #appointmentModal .modal-title {
+            font-weight: 700;
+            color: var(--title-color);
+        }
+
+        #appointmentModal .modal-body .row {
+            margin-bottom: 8px;
+        }
+
+        #appointmentModal .modal-footer {
+            border-top: 1px solid #e9eef5;
+            background: #fafcff;
         }
 
         .medical-info-frame-wrap {
-            border: 1px solid #ddd;
-            border-radius: 6px;
+            border: 1px solid #d9e3ef;
+            border-radius: 10px;
             overflow: hidden;
             background: #fff;
         }
@@ -864,6 +1030,22 @@ function editAppointment() {
             width: 100%;
             height: 620px;
             border: 0;
+        }
+
+        @media (max-width: 767.98px) {
+            .dental-report-page {
+                padding: 10px 6px;
+            }
+
+            .report-header,
+            .filter-panel,
+            .grid-card {
+                border-radius: 10px;
+            }
+
+            .report-title {
+                font-size: 1.15rem;
+            }
         }
     </style>
 </body></html>
