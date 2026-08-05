@@ -147,8 +147,8 @@
   .fee-wrap .input{ padding-left:28px; }
 
   .select{
-    appearance:none;
     -webkit-appearance:none;
+    appearance:none;
     background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 4 18 9'></polyline><polyline points='6 15 12 20 18 15'></polyline></svg>");
     background-repeat:no-repeat;
     background-position:right 14px center;
@@ -609,6 +609,14 @@
 
   const $ = (id) => document.getElementById(id);
 
+  function normalizePackagesShape(parsed){
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && Array.isArray(parsed.items)) return parsed.items;
+    if (parsed && Array.isArray(parsed.data)) return parsed.data;
+    if (parsed && Array.isArray(parsed.packages)) return parsed.packages;
+    return [];
+  }
+
   function dataFor(type){ return type === 'tests' ? ALL_TESTS : ALL_PANELS; }
 
   function renderChips(type){
@@ -851,12 +859,17 @@
     const panelNames = [...state.panels].map(id => ALL_PANELS.find(p => p.id === id)?.name).filter(Boolean);
 
     let saved = [];
-    try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (err) { saved = []; }
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      saved = normalizePackagesShape(parsed);
+    } catch (err) {
+      saved = [];
+    }
 
     const editPkg = isEditMode ? JSON.parse(urlParams.get('pkg') || 'null') : null;
 
     if (editPkg && editPkg.id != null){
-      const idx = saved.findIndex(p => p.id === editPkg.id);
+      const idx = saved.findIndex(p => Number(p.id) === Number(editPkg.id));
       const updated = {
         id: editPkg.id,
         name: nameInput.value.trim(),
