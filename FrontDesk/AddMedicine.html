@@ -1,49 +1,4 @@
-﻿<!DOCTYPE html>
-<html lang="en">
-<head>
-    <script>
-        let classMap = [];
-        //var apiURL = "https://sittest.mahantsatishdassjicharitable.com";
-        var apiURL = "";
-    </script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Patient Information Form</title>
-    <link href="https://localhost:44309/css/Default/bootstrap.min.css" rel="stylesheet">
-    <link href="https://localhost:44309/css/Default/select2.min.css" rel="stylesheet">
-    <link href="https://localhost:44309/css/Default/font-awesome-all.min.css" rel="stylesheet">
-    <link href="https://localhost:44309/css/Default/simple-line-icons.min.css" rel="stylesheet">
-    <link href="https://localhost:44309/css/app.css" rel="stylesheet">
-
-    <!-- JS Libraries -->
-    <script src="https://localhost:44309/css/Default/jquery.min.js"></script>
-    <script src="https://localhost:44309/css/Default/moment.min.js"></script>
-    <script src="https://localhost:44309/css/Default/bootstrap.bundle.min.js"></script>
-    <script src="https://localhost:44309/css/Default/select2.min.js"></script>
-    <script src="https://localhost:44309/css/Default/bootstrap-select.min.js"></script>
-    <script src="https://localhost:44309/css/Default/popper.min.js"></script>
-    <script src="https://localhost:44309/css/Default/dayjs.js"></script>
-    <script src="https://localhost:44309/css/Default/JSpdf.umd.min.js"></script>
-    <script src="https://localhost:44309/css/Default/JSpdf.plugin.autotable.min.js"></script>
-
-    <!-- Custom JS -->
-    <script src="https://localhost:44309/JS/entityPage.js?id=3" type="module"></script>
-    <script src="https://localhost:44309/JS/controls.js?id=3" type="module"></script>
-    <script src="https://localhost:44309/JS/listcontrols.js?id=3" type="module"></script>
-    <script src="https://localhost:44309/JS/formHandler.js?id=3" type="module"></script>
-    <script src="https://localhost:44309/JS/pageLoader.js?id=3" type="module"></script>
-    <script src="https://localhost:44309/JS/Master/DBHandler.js?id=3" type="module"></script>
-    <script src="https://localhost:44309/JS/VastuBill/VastuBillPDFExporter.js?id=3"></script>
-    <script src="https://localhost:44309/css/Default/bootstrap.bundle.min.js"></script>
-    <script src="https://localhost:44309/JS/utility.js?id=5"></script>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.11.4/jquery-ui.min.js"></script>
-
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.12.0/jquery-ui.css"
-          crossorigin="anonymous" referrerpolicy="no-referrer" />
-</head>
-<body>
-    <div class="container">
+﻿    <div class="container">
         <div class="row">
             <div class="col-md-4">
                 <div class="form-group">
@@ -363,26 +318,6 @@
                 $("#nameSelect, #quantityInput, #addRowButton").prop("disabled", true);
                 document.getElementById("patient-id").focus();
 
-                // Update stock
-                const stockUpdatePromises = rows.map(async (p) => {
-                    const medicineId = p.ColumnValues.MedicineId;
-
-                    // Fetch stock record
-                    const stockRecord = await DBHandler.fetchEntityRecord(
-                        "frontdeskstockitem",
-                        "itemstock",
-                        `id='${medicineId}'`
-                    );
-
-                    if (stockRecord && stockRecord.length > 0 && stockRecord[0].itemstock !== undefined) {
-                        const newStock = stockRecord[0].itemstock - 1;
-                        const updateData = { itemstock: newStock };
-
-                        return DBHandler.submitRecordData("frontdeskstockitem", updateData, medicineId, true);
-                    }
-                });
-
-                await Promise.all(stockUpdatePromises);
                 await getPatientRecordsOnLoad();
                 showSuccessMessage("Medicine added successfully.");
 
@@ -411,7 +346,8 @@
                 "*",
                 "createdon",
                 "desc",
-                `date='${dateValue}'`
+                `date='${dateValue}'`,
+                false
             );
 
             if (Array.isArray(records) && records.length > 0) {
@@ -426,7 +362,7 @@
                     doctorName: item.doctorname,
                     patientId: item.patientid,
                     totalTest: item.totaltest,
-                    modifiedon: item.modifiedon,
+                    modifiedon:item.modifiedon,
                     medicineDetailRecord: (item.medicinedetail || ""),
                     medicineDetail: (item.medicinedetail || "").replaceAll("\n", "<br />"),
                 }));
@@ -457,35 +393,35 @@
 
 
             const tableHTML = `
-                                                                                                                                        <table class="table table-bordered">
-                                                                                                                                            <thead>
-                                                                                                                                                <tr id="headingrow">
-                                                                                                                                                    <th>Sr.No.</th>
-                                                                                                                                                    <th>Patient Id</th>
-                                                                                                                                                    <th>Department Name</th>
-                                                                                                                                                    <th>Name</th>
-                                                                                                                                                    <th>Gender</th>
-                                                                                                                                                    <th>Age</th>
-                                                                                                                                                    <th>Mobile Number</th>
-                                                                                                                                                    <th>Medicine</th>
+                                                                                                                                    <table class="table table-bordered">
+                                                                                                                                        <thead>
+                                                                                                                                            <tr id="headingrow">
+                                                                                                                                                <th>Sr.No.</th>
+                                                                                                                                                <th>Patient Id</th>
+                                                                                                                                                <th>Department Name</th>
+                                                                                                                                                <th>Name</th>
+                                                                                                                                                <th>Gender</th>
+                                                                                                                                                <th>Age</th>
+                                                                                                                                                <th>Mobile Number</th>
+                                                                                                                                                <th>Medicine</th>
+                                                                                                                                            </tr>
+                                                                                                                                        </thead>
+                                                                                                                                        <tbody id="tableBody">
+                                                                                                                                            ${filteredArray.map((entry, index) => `
+                                                                                                                                                <tr>
+                                                                                                                                                    <td>${entry.intValue}</td>
+                                                                                                                                                    <td>${entry.patientId}</td>
+                                                                                                                                                    <td>${entry.doctorName + (entry.totalTest ? "<br>" + entry.totalTest.replaceAll("\n", "<br>") : "")}</td>
+                                                                                                                                                    <td>${entry.patientName}</td>
+                                                                                                                                                    <td>${entry.gender}</td>
+                                                                                                                                                    <td>${entry.age}</td>
+                                                                                                                                                    <td>${entry.phone}</td>
+                                                                                                                                                    <td>${entry.medicineDetail.replaceAll('\r\n', '<br />')}</td>
                                                                                                                                                 </tr>
-                                                                                                                                            </thead>
-                                                                                                                                            <tbody id="tableBody">
-                                                                                                                                                ${filteredArray.map((entry, index) => `
-                                                                                                                                                    <tr>
-                                                                                                                                                        <td>${entry.intValue}</td>
-                                                                                                                                                        <td>${entry.patientId}</td>
-                                                                                                                                                        <td>${entry.doctorName + (entry.totalTest ? "<br>" + entry.totalTest.replaceAll("\n", "<br>") : "")}</td>
-                                                                                                                                                        <td>${entry.patientName}</td>
-                                                                                                                                                        <td>${entry.gender}</td>
-                                                                                                                                                        <td>${entry.age}</td>
-                                                                                                                                                        <td>${entry.phone}</td>
-                                                                                                                                                        <td>${entry.medicineDetail.replaceAll('\r\n', '<br />')}</td>
-                                                                                                                                                    </tr>
-                                                                                                                                                `).join('')}
-                                                                                                                                            </tbody>
-                                                                                                                                        </table>
-                                                                                                                                    `;
+                                                                                                                                            `).join('')}
+                                                                                                                                        </tbody>
+                                                                                                                                    </table>
+                                                                                                                                `;
 
             // Set the table HTML inside the old-records div
             oldRecordsDiv.innerHTML = tableHTML;
@@ -701,9 +637,3 @@
             background-attachment: fixed;
         }
     </style>
-
-
-
-
-</body>
-</html>

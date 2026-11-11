@@ -1,0 +1,171 @@
+<div class="container mt-4">
+    <form>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label for="startDate" class="form-label">Start Date</label>
+                <input type="date" class="form-control" id="startDate" onchange="loadStockHistory()">
+            </div>
+            <div class="col-md-4">
+                <label for="endDate" class="form-label">End Date</label>
+                <input type="date" class="form-control" id="endDate" onchange="loadStockHistory()">
+            </div>
+        </div>
+    </form>
+</div>
+
+<div id="stockHistoryGrid"></div>
+
+<script>
+    let stockHistoryGrid;
+
+    const stockHistoryColumns = [
+        { field: 'srno', headerText: 'S.No.', width: 70, textAlign: 'Right' },
+        { field: 'stockitemname', headerText: 'Stock Item', width: 180 },
+        { field: 'patientname', headerText: 'Patient Name', width: 200 },
+        { field: 'amount', headerText: 'Amount', textAlign: 'Right', format: 'N2', width: 120 },
+        {
+            field: 'saledate',
+            headerText: 'Sale Date',
+            type: 'dateTime',
+            format: { type: 'dateTime', format: 'dd/MM/yyyy' },
+            width: 170
+        }
+    ];
+
+
+    function initStockHistoryGrid() {
+
+        ej.grids.Grid.Inject(
+            ej.grids.Filter,
+            ej.grids.Group,
+            ej.grids.Page,
+            ej.grids.Sort,
+            ej.grids.Toolbar,
+            ej.grids.ColumnChooser,
+            ej.grids.ExcelExport,
+            ej.grids.PdfExport
+        );
+
+        stockHistoryGrid = new ej.grids.Grid({
+            dataSource: [],
+            allowPaging: true,
+            pageSettings: { pageSize: 10 },
+            allowSorting: true,
+            allowFiltering: true,
+            filterSettings: { type: 'Excel' },
+            showColumnChooser: true,
+            selectionSettings: { type: 'Multiple' },
+
+            toolbar: [
+                'Search',
+                'ColumnChooser',
+                {
+                    prefixIcon: 'e-icons e-excelexport',
+                    tooltipText: 'Export Excel',
+                    id: 'excelExport'
+                },
+                {
+                    prefixIcon: 'e-icons e-pdfexport',
+                    tooltipText: 'Export PDF',
+                    id: 'pdfExport'
+                },
+                {
+                    prefixIcon: 'e-icons e-refresh',
+                    tooltipText: 'Refresh',
+                    id: 'refreshGrid'
+                }
+            ],
+
+            columns: stockHistoryColumns,
+
+            allowExcelExport: true,
+            allowPdfExport: true,
+
+            toolbarClick: function (args) {
+
+                if (args.item.id === 'excelExport') {
+                    stockHistoryGrid.excelExport({
+                        fileName: `StockHistory_${new Date().toISOString()}.xlsx`,
+                        exportType: 'AllPages'
+                    });
+                }
+
+                if (args.item.id === 'pdfExport') {
+                    stockHistoryGrid.pdfExport({
+                        fileName: `StockHistory_${new Date().toISOString()}.pdf`,
+                        exportType: 'CurrentPage',
+                        pageOrientation: 'Landscape'
+                    });
+                }
+
+                if (args.item.id === 'refreshGrid') {
+                    loadStockHistory();
+                }
+            }
+        });
+       
+
+        stockHistoryGrid.appendTo('#stockHistoryGrid');
+
+     setTimeout(new function () {
+                document.getElementById('stockHistoryGrid_toolbarItems').style.setProperty('height', '10px', 'important');
+            }, 100);
+    }
+
+
+    async function loadStockHistory() {
+
+        try {
+
+            const joinCondition = `
+INNER JOIN frontdeskpatientrecord 
+    ON frontdeskstockitemhistory.patientid = frontdeskpatientrecord.id
+`;
+
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const filter = `frontdeskpatientrecord.optiongroup = 'Physiotherapy Belt' AND frontdeskstockitemhistory.saledate >= '${startDate}' AND frontdeskstockitemhistory.saledate <= '${endDate}'`;
+
+            const data = await DBHandler.fetchEntityRecords(
+                'frontdeskstockitemhistory',
+                `frontdeskstockitemhistory.patientid,
+     frontdeskstockitemhistory.patientname,
+     frontdeskstockitemhistory.stockitemname,
+     frontdeskstockitemhistory.amount,
+     frontdeskstockitemhistory.createdon,
+     frontdeskstockitemhistory.saledate`,
+                'frontdeskstockitemhistory.saledate',
+                'desc',
+                filter,
+                true,
+                0,
+                joinCondition
+            );
+
+            let serial = 1;
+
+            const rows = (data || []).map(x => ({
+                srno: serial++,
+                patientid: x.patientid || '',
+                patientname: x.patientname || '',
+                stockitemname: x.stockitemname || '',
+                amount: x.amount ? parseFloat(x.amount) : 0,
+                saledate: x.saledate ? new Date(x.saledate) : null,
+                createdon: x.createdon ? new Date(x.createdon) : null
+            }));
+            stockHistoryGrid.dataSource = rows;
+
+        } catch (err) {
+            console.error("Error loading stock history:", err);
+        }
+    }
+
+
+    // Initialize
+    $(document).ready(function () {
+        $("#startDate").val(getDefaultValue('currentMonthStartDate'));
+        $("#endDate").val(getDefaultValue('currentMonthEndDate'));
+        initStockHistoryGrid();
+        loadStockHistory();
+    });
+</script>
