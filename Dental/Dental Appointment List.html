@@ -1,0 +1,213 @@
+    <script src="https://cdn.syncfusion.com/ej2/ej2-pdf-export.umd.min.js"></script>
+    <script src="https://cdn.syncfusion.com/ej2/25.2.3/dist/ej2-excel-export.umd.min.js"></script>
+
+    <div class="container2">
+        <div class="toolbar">
+            <div class="row g-3 align-items-end">
+                <div class="col-sm-6 col-md-3">
+                    <label for="startDate" class="form-label">From date</label>
+                    <input type="date" id="startDate" class="form-control" onchange="loadAppointments2()">
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <label for="endDate" class="form-label">To date</label>
+                    <input type="date" id="endDate" class="form-control" onchange="loadAppointments2()">
+                </div>
+            </div>
+        </div>
+        <div id="Grid"></div>
+    </div>
+
+    <script>
+
+        let grid;
+        let appointmentsMain = [];
+        var columns = [
+            { field: 'srno', headerText: 'S.No.', textAlign: 'Right', width: 80 },
+            { field: 'treatmentdate', headerText: 'Date', type: 'date', format: 'yMd', width: 130 },
+            { field: 'treatment', headerText: 'Treatment', width: 220 },
+            { field: 'nextappointment', headerText: 'Next Appointment', type: 'date', format: 'yMd', width: 160 },
+            { field: 'practitioner', headerText: 'Practitioner', width: 160 },
+            { field: 'createdon', headerText: 'Created On', type: 'date', format: 'yMd', width: 150, visible: false },
+            { field: 'modifiedon', headerText: 'Modified On', type: 'date', format: 'yMd', width: 150, visible: false },
+            { headerText: 'Actions', width: 160, textAlign: 'Center', template: actionTemplate }
+        ];
+
+        function initGrid(columns) {
+            // ✅ Inject export modules along with your existing modules
+            ej.grids.Grid.Inject(
+                ej.grids.Filter,
+                ej.grids.Group,
+                ej.grids.Page,
+                ej.grids.Sort,
+                ej.grids.Toolbar,
+                ej.grids.ColumnChooser,
+                ej.grids.ExcelExport,
+                ej.grids.PdfExport
+            );
+
+            grid = new ej.grids.Grid({
+                dataSource: [],
+                allowPaging: true,
+                pageSettings: { pageSize: 10 },
+                allowSorting: true,
+                allowFiltering: true,
+                filterSettings: { type: 'Excel' },
+                showColumnChooser: true,
+                // ✅ Add export buttons to toolbar
+                toolbar: ['ColumnChooser', 'ExcelExport', 'PdfExport'],
+                height: 480,
+                columns: columns,
+                allowExcelExport: true,
+                allowPdfExport: true,
+
+
+                // ✅ Handle toolbar clicks
+                toolbarClick: function (args) {
+                    if (args.item.id === 'Grid_excelexport') {
+                        grid.excelExport({
+                            fileName: `Appointments_${formatToday()}.xlsx`,
+                            // Export current view records (respects filtering/sorting/paging)
+                            exportType: 'CurrentPage', // or 'AllPages'
+                        });
+                    }
+                    if (args.item.id === 'Grid_pdfexport') {
+                        grid.pdfExport({
+                            fileName: `Appointments_${formatToday()}.pdf`,
+                            exportType: 'CurrentPage', // or 'AllPages'
+                            theme: { header: { fontColor: '#000000' } },
+                            // Optional: page setup
+                            pageOrientation: 'Landscape', // 'Portrait' | 'Landscape'
+                            pageSize: 'LETTER',          // e.g., 'A4', 'LETTER'
+                            header: {
+                                fromTop: 0,
+                                height: 60,
+                                contents: [
+                                    {
+                                        type: 'Text',
+                                        value: 'Dental Appointments',
+                                        position: { x: 0, y: 20 },
+                                        style: { textBrushColor: '#333', fontSize: 16, hAlign: 'Center' }
+                                    }
+                                ]
+                            },
+                            footer: {
+                                fromBottom: 0,
+                                height: 40,
+                                contents: [
+                                    {
+                                        type: 'PageNumber',
+                                        pageNumberType: 'Arabic',
+                                        position: { x: 520, y: 10 },
+                                        style: { textBrushColor: '#666', fontSize: 10 }
+                                    }
+                                ]
+                            }
+                        });
+                    }
+                }
+            });
+            grid.appendTo('#Grid');
+        }
+
+
+        function actionTemplate() {
+            return (
+                '<div class="d-grid gap-2 d-md-flex justify-content-md-center">' +
+                '<button class="btn btn-sm btn-warning" onclick="onEditAppointment(this)">Edit</button>' +
+                '<button class="btn btn-sm btn-danger ms-2" onclick="onDeleteAppointment(this)">Delete</button>' +
+                '</div>'
+            );
+        }
+
+        // Helper: get row data from template button element
+        function getRowDataFromButton(btn) {
+            const row = btn.closest('tr');
+            // EJ2 sets aria-rowindex; we map to current view records
+            const index = row.getAttribute('aria-rowindex');
+            const view = grid.getCurrentViewRecords();
+            // pageSettings.currentPageStartIndex is not an API; compute offset from pager
+            const page = grid.pageSettings.currentPage || 1;
+            const size = grid.pageSettings.pageSize || 10;
+            const startIdx = (page - 1) * size;
+            return view[index - startIdx - 1];
+        }
+
+        // Edit/Delete handlers (replace alerts with your app logic)
+        window.onEditAppointment = function (btn) {
+            const data = getRowDataFromButton(btn);
+            if (data?.id) {
+                // TODO: open edit modal with data.id
+                alert('Edit appointment: ' + data.id);
+            }
+        };
+        window.onDeleteAppointment = function (btn) {
+            const data = getRowDataFromButton(btn);
+            if (data?.id && confirm('Delete appointment: ' + data.id + ' ?')) {
+                // TODO: call your delete API using data.id
+            }
+        };
+
+        // Fetch appointments via DBHandler API and bind to grid
+        async function loadAppointments2() {
+            if (!window.DBHandler?.fetchEntityRecords) {
+                console.warn('patientId or DBHandler is not defined.');
+                return;
+            }
+
+            const filter = "";
+            try {
+                const appointments = await DBHandler.fetchEntityRecords(
+                    'dentalappointment',
+                    '*',
+                    'modifiedon',
+                    'desc',
+                    filter
+                );
+                appointmentsMain = appointments || [];
+                // Map to grid data and add serial numbers descending
+                let serialNumber = 1;
+                const rows = appointmentsMain.map((a) => ({
+                    id: a.id,
+                    srno: serialNumber++,
+                    treatmentdate: a.treatmentdate,
+                    nextappointment: a.nextappointment,
+                    treatment: a.treatment || '',
+                    practitioner: a.practitioner || '',
+                    createdon: a.createdon
+                }));
+
+                grid.dataSource = rows;
+                grid.refresh();
+            } catch (err) {
+                console.error('Failed to load appointments:', err);
+            }
+        }
+
+        function normalizeDate(val) {
+            if (!val) return null;
+            const d = val instanceof Date ? val : new Date(val);
+            return isNaN(d) ? null : d;
+        }
+
+        $(document).ready(async () => {
+            $('#startDate').val(getDefaultValue('currentDate'));
+            $('#endDate').val(getDefaultValue('currentDate'));
+            initGrid(columns);
+            loadAppointments2();
+        });
+
+        function formatToday() {
+            const d = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        }
+
+
+    </script>
+
+    <style>
+        #Grid_toolbarItems {
+            height: 10px !important;
+        }
+    </style>
+

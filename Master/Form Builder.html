@@ -1,0 +1,912 @@
+    <div>
+        <div class="accordion" id="accordion1">
+            <div class="accordion-header">
+                Entity Form Detail
+            </div>
+            <div class="accordion-body">
+                <form class="row g-3">
+                    <div class="col-md-4">
+                        <label for="entity" class="form-label">Entity <span class="text-danger">*</span></label>
+                        <select id="entityid" class="form-control" jsonTag="entityid">
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="formName" class="form-label">Form Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="formName" placeholder="Enter the name" jsonTag="formName">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="pageTitle" class="form-label">Page Title<span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="pageTitle" placeholder="Enter the name" jsonTag="pageTitle">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="subgridViewName" class="form-label">Subgrid View Name</label>
+                        <select id="subgridViewName" class="form-control" jsonTag="subgridViewName">
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Is Refresh Login Needed <span class="text-danger">*</span></label>
+                        <select class="form-control" id="isguidrefreshneeded" jsonTag="isguidrefreshneeded">
+                            <option value="0">No</option>
+                            <option value="1">Yes</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="class" class="form-label">Css Class<span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="class" placeholder="Enter the name" jsonTag="container" value="container">
+                    </div>
+                    <div class="col-md-12">
+                        <label for="jscript" class="form-label">Javscript Code</label>
+                        <textarea id="jscript" name="jscript" class="form-control" placeholder="Enter Javscript Code" jsonTag="jscript"></textarea>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+
+        <div class="accordion" id="accordion2">
+            <div class="accordion-header">
+                Entity Form Columns <span onclick="addFormsHTML(event,'formFieldHTMLContainer')">+</span>
+            </div>
+            <div class="accordion-body" id="formFieldHTMLContainer">
+                <div class="accordion" id="formFieldHTMLBody">
+                    <div class="accordion-header">
+                        <span class="accordianHeading">Accordion 33</span>
+                    </div>
+                    <div class="accordion-body">
+                        <form class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Name <span class="text-danger">*</span></label>
+                                <select class="form-control" jsonTag="name">
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="fieldType" class="form-label">Field Type <span class="text-danger">*</span></label>
+                                <select id="fieldType" class="form-control" jsonTag="type">
+                                    <option value="Text">Text</option>
+                                    <option value="Number">Number</option>
+                                    <option value="Date">Date</option>
+                                    <option value="select2">select2</option>
+                                    <option value="select">select</option>
+                                    <option value="textarea">TextArea</option>
+                                    <option value="Checkbox">Checkbox</option>
+                                    <option value="file">File</option>
+                                    <option value="hidden">Hidden</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="class" class="form-label">Class <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="class" placeholder="form-control" jsonTag="class" value="form-control">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="label" class="form-label">Label <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="label" placeholder="Label"
+                                       jsonTag="label" oninput="this.closest('.accordion').querySelector('.accordianHeading').innerText = this.value;">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="placeholder" class="form-label">Placeholder <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="placeholder" placeholder="Enter Placeholder" jsonTag="placeholder">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="defaultValue" class="form-label">Default Value</label>
+                                <input type="text" class="form-control" id="defaultValue" placeholder="Enter Default Value" jsonTag="defaultvalue">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="isRequired" class="form-label">Is Required <span class="text-danger">*</span></label>
+                                <select id="isRequired" class="form-control" jsonTag="required">
+                                    <option value="1">Yes</option>
+                                    <option value="0">No</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="clearOnSave" class="form-label">ClearOnSave <span class="text-danger">*</span></label>
+                                <select id="clearOnSave" class="form-control" jsonTag="clearOnSave">
+                                    <option value="1">Yes</option>
+                                    <option value="0">No</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="readOnly" class="form-label">Read Only <span class="text-danger">*</span></label>
+                                <select id="readOnly" class="form-control" jsonTag="readonly">
+                                    <option value="0">No</option>
+                                    <option value="1">Yes</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="mathCalculatedField" class="form-label">Math Calculated Field <span class="text-danger">*</span></label>
+                                <select id="mathCalculatedField" class="form-control" jsonTag="isMathCalculationField">
+                                    <option value="">No</option>
+                                    <option value="1">Yes</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4" style="display:none;">
+                                <label for="calculationType" class="form-label">Calculation Type<span class="text-danger">*</span></label>
+                                <select id="calculationType" class="form-control" jsonTag="calculationType">
+                                    <option value="">Select Calculation Type</option>
+                                    <option value="addition">addition</option>
+                                    <option value="multiplication">multiplication</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-4" style="display:none;">
+                                <label for="calculationFields" class="form-label">Calculation Fields<span class="text-danger">*</span></label>
+                                <select id="calculationFields" class="form-control select2Select" jsonTag="calculatedFields" multiple>
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="lookupEntity" class="form-label">
+                                    Look Up Entity
+                                </label>
+                                <select class="form-control" jsonTag="mainformentityid">
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="viewId" class="form-label">View ID</label>
+                                <select id="viewId" class="form-control" jsonTag="viewid">
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Key Field Name</label>
+                                <select class="form-control" jsonTag="key">
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Key Field Value</label>
+                                <select class="form-control" jsonTag="value">
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Parent Field</label>
+                                <select class="form-control" jsonTag="parentfield">
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="onchangerefreshgrid" class="form-label">On Change Refresh Grid</label>
+                                <select id="onchangerefreshgrid" class="form-control" jsonTag="onchangerefreshgrid">
+                                    <option value="0">No</option>
+                                    <option value="1">Yes</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="onChange" class="form-label">onchange</label>
+                                <input type="text" class="form-control" id="onChange" placeholder="Enter onchange" jsonTag="onchange">
+                            </div>
+                            <div class="col-md-12" id="optionsContainer" style="display: none;" jsonTag="optionsContainer">
+                                <label class="form-label">Options <span class="text-danger">*</span></label>
+                                <div id="optionsList" jsonTag="optionsList">
+                                    <!-- Options will be dynamically added here -->
+                                </div>
+                                <button type="button" class="btn btn-sm btn-success mt-2" onclick="addOption()">Add Option</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion">
+            <div class="accordion-header">
+                Entity Buttons
+                <span onclick="addButtonsHTML(event,'buttonsHTMLBody')">+</span>
+            </div>
+            <div class="accordion-body" id="buttonsHTMLBody">
+                <div class="accordion" id="accordionButtons">
+                    <div class="accordion-header">
+                        <span class="accordianHeading"> Entity Buttons</span>
+                    </div>
+                    <div class="accordion-body">
+                        <form class="row g-3">
+                            <div class="col-md-4">
+                                <label for="cssClass" class="form-label">CSS Class <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" value="btn btn-primary" jsonTag="class">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="label" class="form-label">Label <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" jsonTag="value" placeholder="Enter Label of Button" oninput="this.closest('.accordion').querySelector('.accordianHeading').innerText = this.value;">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="onclick" class="form-label">Enter Onclick Function</label>
+                                <input type="text" class="form-control" id="onclick" placeholder="Enter onclick function name" jsonTag="onclick">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="onClickWebResourceId" class="form-label">On Click Web Resource Id</label>
+                                <select class="form-control onClickWebResourceId" jsonTag="onClickWebResourceId">
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="onClickEntity" class="form-label">On Click Entity</label>
+                                <select class="form-control onClickEntity" jsonTag="mainformentityid">
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="selectClickForm" class="form-label">Select Click Form</label>
+                                <select class="form-control formclassClick" jsonTag="clickformid">
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="clickView" class="form-label">Click View</label>
+                                <select class="form-control formclassView" jsonTag="clickviewid">
+                                </select>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button onclick="createAndSaveJson()">Save Form</button>
+        <button onclick="previewForm()">Preview Form</button>
+        <button onclick="previewView()">Preview view</button>
+        <button onclick="copyForm()">Copy Form</button>
+    </div>
+
+    <script>
+        function previewForm() {
+            const currentDateTime = new Date().toISOString(); // Get the current date and time in ISO format
+            const url = "/main.html?entity=" + formJson.entityid +
+                "&type=create&formid=" + formJson.id +
+                "&dt=" + encodeURIComponent(currentDateTime);
+            window.open(url, '_blank'); // Open the URL in a new tab
+        }
+
+        function previewView() {
+
+            const currentDateTime = new Date().toISOString(); // Get the current date and time in ISO format
+            const url = "/main.html?type=html&webresourceid=f5a3c607-d3e3-4feb-bfec-cf9cf68c4eaf&id=" + $('#subgridViewName').val() +
+                "&dt=" + encodeURIComponent(currentDateTime);
+            window.open(url, '_blank');
+        }
+
+
+
+        var formJson = [];
+        function addButtonsHTML(event, id) {
+            if (!accordionHTML || !accordionHTML.buttonsHtml) {
+                console.error('Buttons HTML not defined in accordionHTML.');
+                return false;
+            }
+            var newAccordion = addAccordionHTML(event, id, accordionHTML.buttonsHtml);
+            initializeNewDropdown(newAccordion);
+            return false;
+        }
+
+        function addFormsHTML(event, id) {
+            if (!accordionHTML || !accordionHTML.formHtml) {
+                console.error('Form HTML not defined in accordionHTML.');
+                return false;
+            }
+            var newAccordion = addAccordionHTML(event, id, accordionHTML.formHtml);
+            initializeNewFormDropdowns(newAccordion);
+            return false;
+        }
+
+        function initializeNewFormDropdowns(newAccordion) {
+            const entityId = $('#entityid').val();
+
+            // Load Entity Columns into Dropdowns
+            const $onClickEntityDropdown = $(newAccordion).find('[jsonTag="name"]');
+            const entityColumns = arrayCollection.EntitiesColumns.filter(p => p.entityid == entityId);
+            loadEntityInControl($onClickEntityDropdown, entityColumns, "name", "physicalname");
+
+            const $calculationFields = $(newAccordion).find('[jsonTag="calculatedFields"]');
+            loadEntityInControl($calculationFields, entityColumns, "name", "physicalname");
+
+            const $calculationType = $(newAccordion).find('[jsonTag="calculationType"]');
+            const $isMathCalculationField = $(newAccordion).find('[jsonTag="isMathCalculationField"]');
+
+            $isMathCalculationField.on('change', function () {
+                if ($isMathCalculationField.val() == "") {
+                    $calculationFields.parents('.col-md-4').hide();
+                    $calculationType.parents('.col-md-4').hide();
+                } else {
+                    $calculationFields.parents('.col-md-4').show();
+                    $calculationType.parents('.col-md-4').show();
+                }
+            });
+
+            const $typeDropdown = $(newAccordion).find('[jsonTag="type"]');
+
+            $typeDropdown.on('change', function () {
+                const optionsContainer = $(newAccordion).find('[jsonTag=optionsContainer]')[0];
+                if ($typeDropdown.val() === 'select') {
+                    optionsContainer.style.display = 'block';
+                } else {
+                    //const optionsContainer = $(newAccordion).find('[jsonTag=optionsList]')[0];
+                    optionsContainer.style.display = 'none';
+                }
+            });
+
+            const $parentField = $(newAccordion).find('[jsonTag="parentfield"]');
+            loadEntityInControl($parentField, entityColumns, "name", "physicalname");
+
+            $onClickEntityDropdown.on('change', function () {
+                var columnPhysicalName = $onClickEntityDropdown.val();
+
+                if (!columnPhysicalName) {
+                    $(newAccordion).find('[jsonTag="label"]').val("").closest('div').hide();
+                    return;
+                }
+
+                const entityColumns2 = arrayCollection.EntitiesColumns.filter(
+                    p => p.entityid == entityId && p.physicalname == columnPhysicalName
+                );
+
+                if (entityColumns2.length > 0) {
+                    $(newAccordion).find('[jsonTag="label"]').val(entityColumns2[0].name).trigger('input');
+
+                    var value2 = $(newAccordion).find('[jsonTag="type"]');
+                    switch (entityColumns2[0].columntype.toUpperCase()) {
+                        case "VARCHAR(255)":
+                            value2.val("Text");
+                            $(newAccordion).find('[jsonTag="placeholder"]').val("Enter " + entityColumns2[0].name).trigger('input');
+                            break;
+                        case "INT":
+                            value2.val("Number");
+                            $(newAccordion).find('[jsonTag="placeholder"]').val("Enter " + entityColumns2[0].name).trigger('input');
+                            break;
+                        case "DATE":
+                            value2.val("Date");
+                            break;
+                        case "DECIMAL":
+                            value2.val("Number");
+                            break;
+                        case "TEXT":
+                            value2.val("textarea");
+                            break;
+                        default:
+                            value2.val(""); // Fallback in case of unknown type
+                    }
+                } else {
+                    $(newAccordion).find('[jsonTag="label"]').val("").closest('div').hide();
+                    $(newAccordion).find('[jsonTag="type"]').val("");
+                }
+            });
+
+
+            const $parentField2 = $(newAccordion).find('[jsonTag="optionsetid"]');
+            loadEntityInControl($parentField2, arrayCollection.OptionSets);
+
+            // Load Main Form Entities
+            const $mainformentityid = $(newAccordion).find('[jsonTag="mainformentityid"]');
+            loadEntityInControl($mainformentityid, arrayCollection.Entities);
+
+            // Add Event Listener for Main Form Entity Dropdown Change
+            $mainformentityid.on('change', function () {
+                const mainformentityid = $mainformentityid.val(); // Get selected entity ID
+
+                const $viewId = $(newAccordion).find('[jsonTag="viewid"]');
+
+                const $key = $(newAccordion).find('[jsonTag="key"]');
+                const $value = $(newAccordion).find('[jsonTag="value"]');
+
+                if (!mainformentityid) {
+                    // Clear and hide Key and Value dropdowns if no entity is selected
+                    $key.empty().closest('div').hide();
+                    $viewId.empty().closest('div').hide();
+                    $value.empty().closest('div').hide();
+                } else {
+                    const entityViews = arrayCollection.EntitiesView.filter(p => p.entityid == mainformentityid);
+                    loadEntityInControl($viewId, entityViews);
+                    $viewId.closest('div').show();
+
+
+                    // Filter and load Entity Columns for Key and Value dropdowns
+                    const filteredColumns = arrayCollection.EntitiesColumns.filter(p => p.entityid == mainformentityid);
+
+                    loadEntityInControl($key, filteredColumns, "name", "physicalname");
+                    $key.closest('div').show();
+
+                    loadEntityInControl($value, filteredColumns, "name", "physicalname");
+                    $value.closest('div').show();
+                }
+            });
+
+            // Trigger 'change' event to initialize the dependent dropdowns
+            $mainformentityid.trigger('change');
+        }
+
+        document.querySelectorAll('.accordion-header').forEach(header => {
+            header.addEventListener('click', function () {
+                const body = this.nextElementSibling;
+                if (body.classList.contains('open')) {
+                    body.classList.remove('open');
+                } else {
+                    body.classList.add('open');
+                }
+            });
+        });
+
+        const accordionHTML = {};
+
+        async function triggerAfterRenderReady() {
+            accordionHTML.buttonsHtml = $('#accordionButtons').html();
+            accordionHTML.formHtml = $('#formFieldHTMLBody').html();
+            $('#buttonsHTMLBody').html("")
+            $('#formFieldHTMLContainer').html("");
+
+            await LoadEntitiesData();
+
+            //await fetchEntityDataToArray("entityoptionset", "id,name", "OptionSets");
+            await fetchEntityDataToArray("webresource", "id,name", "WebResources");
+
+
+            loadEntityInControl($('#entityid'), arrayCollection.Entities);
+            loadEntityInControl($('.onClickEntity'), arrayCollection.Entities);
+
+            $('#entityid').on('change', function () {
+                const selectedEntityId = $(this).val(); // Get the selected Entity ID
+
+                // Filter columns for the selected entity
+                const filteredColumns = arrayCollection.EntitiesView.filter(column => column.entityid === selectedEntityId);
+
+                // Populate the Field Name dropdown
+                loadEntityInControl($('#subgridViewName'), filteredColumns);
+                $('#subgridViewName').select2({
+                    allowClear: true,
+                    placeholder: "Select an option"
+                }); // Initialize Select2 for dropdown
+            });
+            popuplateInEditMode();
+
+        }
+
+
+        function initializeNewDropdown(newAccordion) {
+            // Initialize Select2 for onClickEntity dropdown
+            const $onClickEntityDropdown = $(newAccordion).find('.onClickEntity');
+            loadEntityInControl($onClickEntityDropdown, arrayCollection.Entities); // Load entities into the dropdown
+            $onClickEntityDropdown.select2();
+
+            const $onClickWebResourceId = $(newAccordion).find('[jsonTag="onClickWebResourceId"]');
+            loadEntityInControl($onClickWebResourceId, arrayCollection.WebResources);
+
+            // Attach change event listener
+            $onClickEntityDropdown.on('change', function () {
+                const entityId = $onClickEntityDropdown.val(); // Get selected entity ID
+
+                // Find the dropdowns for form and view
+                const $formclassClick = $(newAccordion).find('.formclassClick');
+                const $formclassView = $(newAccordion).find('.formclassView');
+
+                if (!entityId) {
+                    // If entityId is null or empty, clear and hide both dropdowns
+                    $formclassClick.empty();
+                    $formclassClick.closest('div').hide(); // Hide the parent td element
+                    $formclassView.empty();
+                    $formclassView.closest('div').hide(); // Hide the parent td element
+                } else {
+                    // If entityId has a value, filter and load form and view class options
+                    const filterForm = arrayCollection.EntitiesForms.filter(p => p.entityid == entityId);
+                    loadEntityInControl($formclassClick, filterForm);
+                    $formclassClick.closest('div').show(); // Show the parent td element
+
+                    const filterView = arrayCollection.EntitiesView.filter(p => p.entityid == entityId);
+                    loadEntityInControl($formclassView, filterView);
+                    $formclassView.closest('div').show(); // Show the parent td element
+                }
+            });
+
+            // Trigger the change event to initialize the dropdown behavior
+            $onClickEntityDropdown.trigger("change");
+        }
+
+        function popuplateInEditMode() {
+            formJson.id = getQueryStringParam("id");
+            var entityid = getQueryStringParam("entityid");
+            if (!formJson.id) {
+                formJson.id = "";
+                if (entityid) {
+                    $('#entityid').val(entityid).trigger('change');
+                }
+            }
+            else {
+                populateFormDetail();
+            }
+        }
+
+        function populateFormDetail() {
+            // Fetch the main form details
+            DBHandler.fetchEntityRecord(
+                "entityform",
+                "formjson",
+                `id='${formJson.id}'`,
+                true
+            )
+                .then(response => {
+                    if (!response || response.length === 0) {
+                        console.error("No form data found for the provided ID.");
+                        return;
+                    }
+
+                    try {
+                        const formJson = JSON.parse(response[0].formjson);
+                        formJsonToCopy = formJson;
+
+                        var control = $('#accordion1')[0];
+                        Object.keys(formJson).forEach(propertyName => {
+                            populateValue(propertyName, control, formJson[propertyName]);
+                        });
+
+
+                        console.log(formJson);
+                        if (formJson.buttons) {
+                            populateButtons(formJson);
+                        }
+
+                        if (formJson.fields) {
+                            populateColumns(formJson);
+                        }
+
+                    } catch (error) {
+                        console.error("Error parsing form JSON:", error);
+                    }
+                })
+                .catch(error => {
+                    console.error("Error fetching form details:", error);
+                });
+        }
+
+        function populateColumns(formJson) {
+            const container = $('#formFieldHTMLContainer');
+            container.html(''); // Clear the container
+
+            const fields = formJson.fields;
+            // Check if fields is an array or an object
+            if (Array.isArray(fields)) {
+                // If fields is an array, iterate directly
+                fields.forEach(columnData => processColumn(columnData));
+            } else if (typeof fields === 'object' && fields !== null) {
+                // If fields is an object, iterate over its keys
+                Object.keys(fields).forEach(key => processColumn(fields[key]));
+            } else {
+                console.warn("Invalid fields data encountered. Expected an array or object.");
+            }
+        }
+
+        function processColumn(columnData) {
+            if (columnData && columnData.id) {
+                const newAccordion = addAccordionHTML(null, 'formFieldHTMLContainer', accordionHTML.formHtml);
+
+                if (newAccordion) {
+                    initializeNewFormDropdowns(newAccordion);
+
+                    Object.keys(columnData).forEach(propertyName => {
+                        populateValue(propertyName, newAccordion, columnData[propertyName]);
+                    });
+
+                    // Handle select options if they exist
+                    if (columnData.options && Array.isArray(columnData.options)) {
+                        const optionsContainer = $(newAccordion).find('[jsonTag="optionsList"]');
+
+                        columnData.options.forEach(option => {
+                            addOptionToContainer(optionsContainer, option.value, option.text);
+                        });
+                    }
+                } else {
+                    console.warn(`Failed to create accordion for column ID: ${columnData.id}`);
+                }
+            } else {
+                console.warn("Invalid column data encountered:", columnData);
+            }
+        }
+
+        function addOptionToContainer(container, key = '', value = '') {
+            const optionRow = `
+                                <div class="d-flex align-items-center mb-2 option-row">
+                                    <input type="text" class="form-control me-2" placeholder="Key" value="${key}">
+                                    <input type="text" class="form-control me-2" placeholder="Value" value="${value}">
+                                    <button type="button" class="btn btn-danger btn-sm" onclick="removeOption(this)">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="moveOptionUp(this)">
+                                        <i class="fas fa-arrow-up"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="moveOptionDown(this)">
+                                        <i class="fas fa-arrow-down"></i>
+                                    </button>
+                                </div>
+                            `;
+            $(container).append(optionRow);
+        }
+
+
+        function populateButtons(formJson) {
+            $('#buttonsHTMLBody').html(''); // Clear the container
+
+            let buttons = formJson.buttons;
+            // Handle buttons as either an array or an object
+            if (Array.isArray(buttons)) {
+                // If buttons is an array, iterate directly
+                buttons.forEach(button => processButton(button));
+            } else if (typeof buttons === 'object' && buttons !== null) {
+                // If buttons is an object, iterate over its keys
+                Object.keys(buttons).forEach(key => processButton(buttons[key]));
+            } else {
+                console.warn("Invalid buttons data encountered. Expected an array or object.");
+            }
+        }
+
+        function processButton(button) {
+            if (button && button.id) {
+                const newAccordion = addAccordionHTML(null, 'buttonsHTMLBody', accordionHTML.buttonsHtml);
+                if (newAccordion) {
+                    initializeNewDropdown(newAccordion);
+                    Object.keys(button).forEach(propertyName => {
+                        populateValue(propertyName, newAccordion, button[propertyName]);
+                    });
+
+                    const escapedId = CSS.escape(button.id); // Escape the ID properly
+                    const buttonElement = newAccordion.querySelector(`#${escapedId}`);
+                    if (buttonElement) {
+                        buttonElement.addEventListener('click', event => {
+                            event.stopPropagation();
+                            console.log(`Button with ID: ${button.id} clicked`);
+                            // Add button logic here
+                        });
+                    } else {
+                        console.warn(`Button element with ID ${button.id} not found in the new accordion.`);
+                    }
+                } else {
+                    console.warn(`Failed to create accordion for button ID: ${button.id}`);
+                }
+            } else {
+                console.warn("Invalid button data encountered:", button);
+            }
+        }
+
+        function createAndSaveJson() {
+            const formJson2 = {
+                fields: [],
+                buttons: [],
+            };
+
+            // Collect Entity Form Details
+            const entityForm = document.querySelector("#accordion1 .accordion-body form");
+            if (entityForm) {
+                entityForm.querySelectorAll("[id]").forEach((input) => {
+                    formJson2[input.id] = input.value || input.selectedOptions?.[0]?.value || null;
+                });
+            }
+
+            // Collect Fields
+            const fieldContainers = document.querySelectorAll("#formFieldHTMLContainer .accordion");
+
+            fieldContainers.forEach((fieldContainer) => {
+                const fieldData = {};
+
+                fieldContainer.querySelectorAll("[jsonTag]").forEach((field) => {
+                    if ($(field).hasClass('selectpicker')) {
+                        // Handle Bootstrap Select fields
+                        fieldData[field.getAttribute("jsonTag")] = $(field).val() ? $(field).val().join(',') : null;
+                    } else if ($(field).hasClass('select2Select')) {
+                        // Handle Select2 fields (multi and single select)
+                        fieldData[field.getAttribute("jsonTag")] = $(field).val() || null;
+                    } else {
+                        // Handle regular input/select fields
+                        fieldData[field.getAttribute("jsonTag")] = field.value || (field.selectedOptions ? field.selectedOptions[0]?.value : null) || null;
+                    }
+                });
+
+                if (fieldData.type === "select") {
+                    fieldData["options"] = [];
+
+                    // Find all option rows within the select field container
+                    const optionElements = fieldContainer.querySelectorAll('.option-row');
+                    optionElements.forEach((item) => {
+                        const key = item.querySelector('input[placeholder="Key"]').value;
+                        const value = item.querySelector('input[placeholder="Value"]').value;
+
+                        fieldData["options"].push({
+                            value: key,
+                            text: value,
+                            disabled: false,
+                            selected: false
+                        });
+                    });
+                }
+
+                if (!fieldData.id) {
+                    fieldData.id = generateGuid();
+                }
+
+                formJson2.fields.push(fieldData);
+            });
+
+            // Collect Buttons
+            const buttonContainers = document.querySelectorAll("#buttonsHTMLBody .accordion");
+            buttonContainers.forEach((buttonContainer) => {
+                const buttonData = {};
+                buttonContainer.querySelectorAll("[jsonTag]").forEach((button) => {
+                    buttonData[button.getAttribute("jsonTag")] = button.value || button.selectedOptions?.[0]?.value || null;
+                });
+                if (!buttonData.id) {
+                    buttonData.id = generateGuid();
+                }
+                formJson2.buttons.push(buttonData);
+            });
+
+            // Log JSON to console (for testing)
+            console.log("Generated JSON:", formJson2);
+
+            // Save JSON (e.g., download or send to API)
+            saveJsonToDB(formJson2);
+        }
+
+
+        async function saveJsonToDB(data) {
+            try {
+                const entityid = document.querySelector('#entityid').value;
+                const selectedEntity = arrayCollection.Entities.find(p => p.id == entityid);
+                const entityPhysicalName = selectedEntity ? selectedEntity.physicalname : null;
+
+                data.entityName = entityPhysicalName;
+                data.id = formJson.id;
+
+                if (data.subgridViewName) {
+                    data.table = { viewname: data.subgridViewName };
+                }
+
+                const formData = {
+                    formjson: JSON.stringify(data),
+                    entityid: $('#entityid').val(),
+                    name: $('#formName').val(),
+                    subgridviewname: $('#subgridviewname').val(),
+                };
+
+                formData.entityname = data.entityName;
+
+                const result = await DBHandler.submitRecordData("entityform", formData, formJson.id, true);
+
+                if (!formJson.id) {
+                    formJson.id = result;
+                    const currentUrl = new URL(window.location.href);
+                    currentUrl.searchParams.set("id", result); // Add or update the 'id' query parameter
+                    window.history.replaceState(null, "", currentUrl.toString()); // Update the URL without reloading
+                    data.id = formJson.id;
+
+                    // Save again without the first flag
+                    await DBHandler.submitRecordData("entityform", formData, formJson.id, false);
+                }
+                refreshAuthToken();
+                console.log("Form saved successfully!");
+            } catch (error) {
+                console.error("Error saving form data:", error);
+            }
+        }
+
+
+
+        async function copyForm() {
+            const modalHtml = `
+                            <div class="modal fade" id="copyFormModal" tabindex="-1" aria-labelledby="copyFormModalLabel" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title" id="copyFormModalLabel">Copy Form</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <label for="newFormName" class="form-label">Enter New Form Name:</label>
+                                            <input type="text" id="newFormName" class="form-control" placeholder="Enter new form name" required>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                            <button type="button" class="btn btn-primary" id="saveCopiedForm">Save</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+`;
+
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+            const modalElement = new bootstrap.Modal(document.getElementById('copyFormModal'));
+            modalElement.show();
+
+            document.getElementById('saveCopiedForm').addEventListener('click', async () => {
+                const newFormName = document.getElementById('newFormName').value.trim();
+
+                if (!newFormName) {
+                    alert("Please enter a valid form name.");
+                    return;
+                }
+
+                modalElement.hide();
+                document.getElementById('copyFormModal').remove();
+
+                const formJsonCopy = { ...formJsonToCopy };
+                formJsonCopy.id = generateGuid();
+                formJsonCopy.name = newFormName;
+                formJsonCopy.formName = newFormName;
+                formJson.id = null;
+                $('#formName').val(newFormName);
+
+                await saveJsonToDB(formJsonCopy);
+
+                const currentUrl = new URL(window.location.href);
+                currentUrl.searchParams.set("id", formJsonCopy.id);
+                window.location.href = currentUrl.toString();
+            });
+        }
+
+
+
+
+
+
+        function showOptionDialog() {
+            const optionsContainer = document.getElementById('optionsContainer');
+            if (this.value === 'select') {
+                optionsContainer.style.display = 'block';
+            } else {
+                optionsContainer.style.display = 'none';
+                document.getElementById('optionsList').innerHTML = ''; // Clear previous values
+            }
+        }
+
+        // Function to add an option row dynamically
+        function addOption(key = '', value = '') {
+            const optionsList = $(event.target).closest('.accordion-body').find('[jsonTag=optionsList]');
+            const optionRow = document.createElement('div');
+            optionRow.className = 'd-flex align-items-center mb-2 option-row';
+
+            optionRow.innerHTML = `
+                                    <input type="text" class="form-control me-2" placeholder="Key" value="${key}">
+                                    <input type="text" class="form-control me-2" placeholder="Value" value="${value}">
+                                    <button type="button" class="btn btn-danger btn-sm" onclick="removeOption(this)">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="moveOptionUp(this)">
+                                        <i class="fas fa-arrow-up"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="moveOptionDown(this)">
+                                        <i class="fas fa-arrow-down"></i>
+                                    </button>
+                                `;
+            optionsList[0].appendChild(optionRow);
+        }
+
+        // Function to remove an option
+        function removeOption(button) {
+            button.parentElement.remove();
+        }
+
+        // Function to move option up
+        function moveOptionUp(button) {
+            const optionRow = button.parentElement;
+            if (optionRow.previousElementSibling) {
+                optionRow.parentNode.insertBefore(optionRow, optionRow.previousElementSibling);
+            }
+        }
+
+        // Function to move option down
+        function moveOptionDown(button) {
+            const optionRow = button.parentElement;
+            if (optionRow.nextElementSibling) {
+                optionRow.parentNode.insertBefore(optionRow.nextElementSibling, optionRow);
+            }
+        }
+
+        // Function to gather all options and save
+        function getSelectOptions() {
+            const options = [];
+            document.querySelectorAll('#optionsList .option-row').forEach(row => {
+                const key = row.querySelector('input[placeholder="Key"]').value.trim();
+                const value = row.querySelector('input[placeholder="Value"]').value.trim();
+                if (key && value) {
+                    options.push({ key, value });
+                }
+            });
+            return options;
+        }
+
+        $(document).ready(async () => {
+            triggerAfterRenderReady();
+        });
+
+
+    </script>

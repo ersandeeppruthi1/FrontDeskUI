@@ -1,0 +1,216 @@
+
+
+<div class="container mt-4">
+  <!-- Date filters -->
+  <div class="row mb-3">
+    <div class="col-md-3">
+      <label for="startDate">Start Date</label>
+      <input type="date" id="startDate" class="form-control">
+    </div>
+    <div class="col-md-3">
+      <label for="endDate">End Date</label>
+      <input type="date" id="endDate" class="form-control">
+    </div>
+    <div class="col-md-2 d-flex align-items-end">
+      <button class="btn btn-primary w-100" onclick="filterByDate()">Filter</button>
+    </div>
+  </div>
+
+  <!-- Grid -->
+  <div id="patientGrid"></div>
+</div>
+
+<!-- Modal for Edit -->
+<div class="modal fade" id="patientModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Edit Patient Record</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="patientForm">
+          <div class="mb-3">
+            <label>Patient Name</label>
+            <input type="text" id="patientName" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label>Doctor Name</label>
+            <input type="text" id="doctorName" class="form-control">
+          </div>
+          <div class="mb-3">
+            <label>Gender</label>
+            <select id="gender" class="form-select">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label>Amount</label>
+            <input type="number" id="amount" class="form-control">
+          </div>
+          <div class="mb-3">
+            <label>Payment Method</label>
+            <select id="paymentMethod" name="paymentMethod" class="form-control">
+                        <option value="cash">Cash</option>
+                        <option value="online">Online</option>
+                        <option value="Ashish Online">Ashish Online</option>
+                    </select>
+          </div>
+          <div class="mb-3">
+            <label>Date</label>
+            <input type="date" id="recordDate" class="form-control">
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button id="savePatientBtn" class="btn btn-primary" onclick="savePatient()">Save</button>
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+
+let patientGrid;
+let editingPatientId = null;
+
+async function initPatientGrid() {
+    // Set default start and end dates (today)
+    $("#startDate").val(getDefaultValue('currentDate'));
+    $("#endDate").val(getDefaultValue('currentDate'));
+
+    ej.grids.Grid.Inject(ej.grids.Page, ej.grids.Sort, ej.grids.Filter, ej.grids.Toolbar);
+
+    patientGrid = new ej.grids.Grid({
+        allowPaging: true,
+        pageSettings: { pageSize: 20 }, // load 20 records at a time
+        allowSorting: true,
+        allowFiltering: true,
+        filterSettings: { type: 'Excel' },
+        toolbar: [
+            'Search',
+            { text: 'Edit', id: 'edit' },
+            { text: 'Delete', prefixIcon: 'e-icons e-delete', id: 'deleteEntity' },
+            {
+                prefixIcon: 'e-icons e-refresh',
+                tooltipText: 'Refresh Grid',
+                id: 'refreshGrid'
+            }
+        ],
+        columns: [
+            { type: 'checkbox', width: 50 },
+            { field: 'patientname', headerText: 'Patient Name', width: 200 },
+            { field: 'doctorname', headerText: 'Doctor Name', width: 200 },
+            { field: 'gender', headerText: 'Gender', width: 100 },
+            { field: 'amount', headerText: 'Amount', width: 120, textAlign: 'Right' },
+            { field: 'paymentmethod', headerText: 'Payment Method', width: 150 },
+            { field: 'date', headerText: 'Date', type: 'date', format: { type: 'date', format: 'dd/MMM/yyyy' }, width: 150 },
+            {
+                field: 'createdon',
+                headerText: 'Created On',
+                type: 'date',
+                format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' },
+                width: 180
+            },
+            { field: 'id', visible: false }
+        ],
+        toolbarClick: async function (args) {
+            if (args.item.id === 'edit') {
+                editPatient();
+            }
+            if (args.item.id === 'refreshGrid') {
+                loadPatients(0, patientGrid.pageSettings.pageSize);
+            }
+            if (args.item.id === 'deleteEntity') {
+                const selected = patientGrid.getSelectedRecords();
+                if (!selected.length) return alert("Select record(s) to delete");
+
+                if (!confirm(`Delete ${selected.length} patient record(s)?`)) return;
+
+                const ids = selected.map(r => r.id);
+                await deleteRecordData('frontdeskpatientrecord', ids, true, true);
+                loadPatients(0, patientGrid.pageSettings.pageSize);
+            }
+        },
+        actionBegin: function (args) {
+            if (args.requestType === 'paging') {
+                const skip = (args.currentPage - 1) * args.pageSize;
+                const take = args.pageSize;
+                loadPatients(skip, take);
+            }
+        }
+    });
+
+    patientGrid.appendTo('#patientGrid');
+    await loadPatients(0, patientGrid.pageSettings.pageSize);
+}
+
+async function loadPatients(skip = 0, take = 20) {
+    const startDate = $("#startDate").val();
+    const endDate = $("#endDate").val();
+
+    let filterCondition = `date >= '${startDate}' AND date <= '${endDate}'`;
+
+    const data = await DBHandler.fetchEntityRecords(
+        'frontdeskpatientrecord',
+        'frontdeskpatientrecord.*',
+        'frontdeskpatientrecord.createdon', // sort by createdon
+        'desc',                             // descending order
+        filterCondition,
+        true,
+        skip,
+        ''
+    );
+
+    patientGrid.dataSource = data || [];
+}
+
+function filterByDate() {
+    // Reset to first page when filtering
+    loadPatients(0, patientGrid.pageSettings.pageSize);
+}
+
+function editPatient() {
+    const selected = patientGrid.getSelectedRecords();
+    if (selected.length !== 1) return alert("Select one record to edit");
+    const record = selected[0];
+    editingPatientId = record.id;
+
+    $("#patientName").val(record.patientname || '');
+    $("#doctorName").val(record.doctorname || '');
+    $("#gender").val(record.gender || '');
+    $("#amount").val(record.amount || '');
+    $("#paymentMethod").val(record.paymentmethod || '');
+    $("#recordDate").val(record.date ? record.date.split('T')[0] : '');
+
+    new bootstrap.Modal(document.getElementById('patientModal')).show();
+}
+
+async function savePatient() {
+    const payload = {
+        patientname: $("#patientName").val(),
+        doctorname: $("#doctorName").val(),
+        gender: $("#gender").val(),
+        amount: $("#amount").val(),
+        paymentmethod: $("#paymentMethod").val(),
+        date: $("#recordDate").val()
+    };
+
+    await DBHandler.submitRecordData('frontdeskpatientrecord', payload, editingPatientId, false);
+    bootstrap.Modal.getInstance(document.getElementById('patientModal')).hide();
+    loadPatients(0, patientGrid.pageSettings.pageSize);
+}
+
+$(document).ready(function () {
+    initPatientGrid();
+});
+
+</script>
+
+    <style>
+        #patientGrid_toolbarItems {
+            height: 10px !important;
+        }
+    </style>

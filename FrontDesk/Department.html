@@ -1,0 +1,212 @@
+<div class="container2 mt-4">
+	<div id="departmentGrid"></div>
+</div>
+
+<div class="modal fade" id="departmentModal" tabindex="-1">
+	<div class="modal-dialog modal-xl modal-dialog-centered">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title">Add Department</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+			</div>
+			<div class="modal-body">
+				<form id="departmentForm">
+					<div class="row">
+						<div class="col-md-6 mb-3">
+							<label for="department_name" class="form-label">Name</label>
+							<input type="text" id="department_name" class="form-control" required />
+						</div>
+						<div class="col-md-6 mb-3">
+							<label for="department_slipdisplayname" class="form-label">Slip Display Name</label>
+							<input type="text" id="department_slipdisplayname" class="form-control" />
+						</div>
+						<div class="col-md-6 mb-3">
+							<label for="department_groupname" class="form-label">Group Name</label>
+							<input type="text" id="department_groupname" class="form-control" />
+						</div>
+						<div class="col-md-6 mb-3">
+							<label for="department_price" class="form-label">Price</label>
+							<input type="text" id="department_price" class="form-control" />
+						</div>
+						<div class="col-md-6 mb-3">
+							<label for="department_category" class="form-label">Category</label>
+							<input type="text" id="department_category" class="form-control" />
+						</div>
+						<div class="col-md-6 mb-3">
+							<label for="department_isdropdown" class="form-label">Is Dropdown</label>
+							<select id="department_isdropdown" class="form-control">
+								<option value="">No</option>
+								<option value="true">Yes</option>
+							</select>
+						</div>
+					</div>
+				</form>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-primary" onclick="saveDepartment()">Save</button>
+				<button type="button" class="btn btn-success" onclick="saveAndNewDepartment()">Save &amp; New</button>
+				<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script>
+	let departmentGrid;
+	let editingDepartmentId = null;
+
+	async function initDepartmentGrid() {
+		ej.grids.Grid.Inject(
+			ej.grids.Page,
+			ej.grids.Sort,
+			ej.grids.Filter,
+			ej.grids.Toolbar,
+			ej.grids.ExcelExport,
+			ej.grids.PdfExport,
+			ej.grids.ColumnChooser
+		);
+
+		departmentGrid = new ej.grids.Grid({
+			dataSource: [],
+			allowPaging: true,
+			allowSorting: true,
+			allowFiltering: true,
+			filterSettings: { type: 'Excel' },
+			showColumnChooser: true,
+			toolbar: [
+				'Search',
+				'ColumnChooser',
+				{ prefixIcon: 'e-icons e-excelexport', tooltipText: 'Export Excel', id: 'excelExport' },
+				{ prefixIcon: 'e-icons e-pdfexport', tooltipText: 'Export PDF', id: 'pdfExport' },
+				{ prefixIcon: 'e-icons e-refresh', tooltipText: 'Refresh', id: 'refreshGrid' },
+				{ text: 'New Department', prefixIcon: 'e-icons e-plus', id: 'newDepartment' },
+				{ text: 'Edit', prefixIcon: 'e-icons e-edit', id: 'editDepartment' },
+				{ text: 'Delete', prefixIcon: 'e-icons e-delete', id: 'deleteDepartment' }
+			],
+			columns: [
+				{ type: 'checkbox', width: 50 },
+				{ field: 'id', visible: false, isPrimaryKey: true },
+				{ field: 'name', headerText: 'Name', width: 180 },
+				{ field: 'slipdisplayname', headerText: 'Slip Display Name', width: 200 },
+				{ field: 'groupname', headerText: 'Group Name', width: 160 },
+				{ field: 'price', headerText: 'Price', width: 120 },
+				{ field: 'category', headerText: 'Category', width: 160 },
+				{ field: 'isdropdown', headerText: 'Is Dropdown', width: 140 }
+			],
+			toolbarClick: async function (args) {
+				if (args.item.id === 'excelExport') {
+					departmentGrid.excelExport({
+						fileName: `Departments_${Date.now()}.xlsx`,
+						exportType: 'AllPages'
+					});
+				}
+
+				if (args.item.id === 'pdfExport') {
+					departmentGrid.pdfExport({
+						fileName: `Departments_${Date.now()}.pdf`,
+						pageOrientation: 'Landscape'
+					});
+				}
+
+				if (args.item.id === 'refreshGrid') {
+					await loadDepartments();
+				}
+
+				if (args.item.id === 'newDepartment') {
+					editingDepartmentId = null;
+					document.getElementById('departmentForm').reset();
+					document.querySelector('#departmentModal .modal-title').innerText = 'Add Department';
+					bootstrap.Modal.getOrCreateInstance(document.getElementById('departmentModal'), {
+						focus: false
+					}).show();
+				}
+
+				if (args.item.id === 'editDepartment') {
+					editDepartment();
+				}
+
+				if (args.item.id === 'deleteDepartment') {
+					const selected = departmentGrid.getSelectedRecords();
+					if (!selected.length) return alert('Select record(s) to delete');
+					if (!confirm(`Delete ${selected.length} department(s)?`)) return;
+
+					await deleteRecordData('frontdeskdepartment', selected.map(record => record.id), true, true);
+					await loadDepartments();
+				}
+			}
+		});
+
+		departmentGrid.appendTo('#departmentGrid');
+		await loadDepartments();
+	}
+
+	async function loadDepartments() {
+		const data = await DBHandler.fetchEntityRecords(
+			'frontdeskdepartment',
+			'*',
+			'name',
+			'asc'
+		);
+		departmentGrid.dataSource = data || [];
+	}
+
+	function editDepartment() {
+		const selected = departmentGrid.getSelectedRecords();
+		if (selected.length !== 1) return alert('Select one department to edit');
+
+		const record = selected[0];
+		editingDepartmentId = record.id;
+		document.getElementById('department_name').value = record.name || '';
+		document.getElementById('department_slipdisplayname').value = record.slipdisplayname || '';
+		document.getElementById('department_groupname').value = record.groupname || '';
+		document.getElementById('department_price').value = record.price || '';
+		document.getElementById('department_category').value = record.category || '';
+		document.getElementById('department_isdropdown').value = record.isdropdown || '';
+		document.querySelector('#departmentModal .modal-title').innerText = 'Edit Department';
+
+		bootstrap.Modal.getOrCreateInstance(document.getElementById('departmentModal'), {
+			focus: false
+		}).show();
+	}
+
+	async function saveDepartment(closeModal = true) {
+		const form = document.getElementById('departmentForm');
+		if (!form.reportValidity()) return;
+
+		await DBHandler.submitRecordData('frontdeskdepartment', {
+			name: document.getElementById('department_name').value.trim(),
+			slipdisplayname: document.getElementById('department_slipdisplayname').value.trim(),
+			groupname: document.getElementById('department_groupname').value.trim(),
+			price: document.getElementById('department_price').value.trim(),
+			category: document.getElementById('department_category').value.trim(),
+			isdropdown: document.getElementById('department_isdropdown').value.trim()
+		}, editingDepartmentId, false);
+
+		if (closeModal) {
+			bootstrap.Modal.getInstance(document.getElementById('departmentModal')).hide();
+		}
+
+		await loadDepartments();
+	}
+
+	async function saveAndNewDepartment() {
+		const form = document.getElementById('departmentForm');
+		if (!form.reportValidity()) return;
+
+		await saveDepartment(false);
+		editingDepartmentId = null;
+		form.reset();
+		document.querySelector('#departmentModal .modal-title').innerText = 'Add Department';
+		document.getElementById('department_name').focus();
+	}
+
+	$(document).ready(() => {
+		initDepartmentGrid();
+	});
+</script>
+
+<style>
+	#departmentGrid_toolbarItems {
+		height: 10px !important;
+	}
+</style>

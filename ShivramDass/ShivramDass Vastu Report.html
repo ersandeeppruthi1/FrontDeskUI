@@ -1,0 +1,202 @@
+<div class="container mt-4">
+
+    <div class="mt-4">
+        <div id="searchAndActionsContainer"></div>
+
+        <table class="table table-bordered" id="tableBody">
+            <thead>
+                <tr id="headingrow">
+                    <th>Bill Number</th>
+                    <th>Bill Date</th>
+                    <th>Name</th>
+                    <th class="text-end">Total Amount</th>
+                    <th class="text-end">Deposit Amount</th>
+                    <th class="text-end">Pending Amount</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Data will be dynamically added here -->
+            </tbody>
+            <tfoot>
+                <tr id="trTotalBillAmount">
+                    <th colspan="5">
+                        <div class="text-end">
+                            <strong>Total Outstanding:</strong>
+                        </div>
+                    </th>
+                    <th class="text-end">
+                        <strong id="divTotalAmount">0.00</strong>
+                    </th>
+                    <th></th>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<!-- Clear Amount Modal -->
+<div class="modal fade" id="clearAmountModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Clear Outstanding Amount</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="hdnVastuBillId">
+                <div class="mb-3">
+                    <label class="form-label">Bill Number</label>
+                    <input type="text" class="form-control" id="txtClearBillNumber" readonly disabled>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Pending Amount</label>
+                    <input type="text" class="form-control" id="txtClearPendingAmount" readonly disabled>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Amount <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="txtClearAmount">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Date <span class="text-danger">*</span></label>
+                    <input type="date" class="form-control" id="txtClearDate">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Payment Type <span class="text-danger">*</span></label>
+                    <select class="form-select" id="ddlClearPaymentType">
+                        <option value="Cash">Cash</option>
+                        <option value="Online">Online</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="submitClearAmount()">Submit</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+    var outstandingVastuBills = [];
+    var clearAmountModal;
+
+    async function loadDataonLoad() {
+        createSearchAndActions('searchAndActionsContainer');
+
+        clearAmountModal = new bootstrap.Modal(document.getElementById('clearAmountModal'));
+
+        await loadOutstandingAmountReport();
+    }
+
+    async function loadOutstandingAmountReport() {
+        let tableBody = $("table tbody");
+        tableBody.empty();
+        tableBody.append('<tr><td colspan="100" class="text-center">Loading...</td></tr>');
+
+        outstandingVastuBills = await DBHandler.fetchEntityRecords(
+            'vastubill',
+            'id,customer,billid,billdate,pendingamount,depositamount,totalamount',
+            'createdon',
+            'desc',
+            'pendingamount>0'
+        );
+
+        tableBody.empty();
+        let totalPending = 0;
+
+        outstandingVastuBills.forEach(item => {
+            totalPending += parseFloat(item.pendingamount || 0);
+
+            tableBody.append(`
+                <tr>
+                    <td>${item.billid}</td>
+                    <td>${formatDateInGrid(item.billdate)}</td>
+                    <td>${item.customer || ''}</td>
+                    <td class="text-end">${formatIndianCurrency(item.totalamount)}</td>
+                    <td class="text-end">${formatIndianCurrency(item.depositamount)}</td>
+                    <td class="text-end">${formatIndianCurrency(item.pendingamount)}</td>
+                    <td>
+                        <button class="btn btn-sm btn-success" onclick="openClearAmountModal('${item.id}')">
+                            Clear
+                        </button>
+                    </td>
+                </tr>
+            `);
+        });
+
+        if (outstandingVastuBills.length === 0) {
+            tableBody.append('<tr><td colspan="100" class="text-center">No outstanding amount found</td></tr>');
+        }
+
+        $("#divTotalAmount").text(formatIndianCurrency(totalPending));
+    }
+
+    function openClearAmountModal(vastuBillId) {
+        let vastuBill = outstandingVastuBills.filter(p => p.id == vastuBillId)[0];
+        if (!vastuBill)
+            return;
+
+        $("#hdnVastuBillId").val(vastuBill.id);
+        $("#txtClearBillNumber").val(vastuBill.billid);
+        $("#txtClearPendingAmount").val(formatIndianCurrency(vastuBill.pendingamount));
+        $("#txtClearAmount").val(vastuBill.pendingamount);
+        $("#txtClearDate").val(getDefaultValue('currentDate'));
+        $("#ddlClearPaymentType").val("Cash");
+
+        clearAmountModal.show();
+    }
+
+    function submitClearAmount() {
+        let vastuBillId = $("#hdnVastuBillId").val();
+        let paymentType = $("#ddlClearPaymentType").val();
+        let date = $("#txtClearDate").val();
+        let amount = $("#txtClearAmount").val();
+
+        if (!vastuBillId || !paymentType || !date || !amount) {
+            alert("Please fill all fields!");
+            return;
+        }
+
+        let billData = {
+            vastubillid: vastuBillId,
+            depositamount: amount,
+            date: date,
+            paymentType: paymentType
+        };
+
+        DBHandler.submitRecordData("vastubilldepositamount", billData)
+            .then(async response => {
+                await updatePendingAmount(vastuBillId);
+                clearAmountModal.hide();
+                showSuccessMessage("Outstanding amount cleared successfully!");
+                loadOutstandingAmountReport();
+            });
+    }
+
+    async function updatePendingAmount(vastuBillId) {
+        const filterCondition = `vastubillid = '${vastuBillId}'`;
+        const vastuBillItems = await DBHandler.fetchEntityRecords(
+            'vastubilldepositamount',
+            'id,depositamount',
+            'createdon',
+            'desc',
+            filterCondition
+        );
+
+        let vastuBill = outstandingVastuBills.filter(p => p.id == vastuBillId)[0];
+        let totalDepositAmount = vastuBillItems.reduce((sum, item) => sum + parseFloat(item.depositamount), 0);
+        let pendingAmount = vastuBill.totalamount - totalDepositAmount;
+
+        let billData = {
+            depositamount: totalDepositAmount,
+            pendingamount: pendingAmount,
+        };
+
+        await DBHandler.submitRecordData("vastubill", billData, vastuBillId, false);
+    }
+
+    loadDataonLoad()
+
+</script>

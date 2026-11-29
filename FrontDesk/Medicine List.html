@@ -1,0 +1,273 @@
+    <div class="container2">
+        <div id="stockItemGrid"></div>
+    </div>
+
+    <div class="modal fade" id="stockItemModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Add Medicine</h5>
+                    <button type="button" class="close" data-bs-dismiss="modal">
+                        <span>&times;</span>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="stockItemForm">
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label>Item Name <span style="color:red">*</span></label>
+                                <input id="name" class="form-control" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label>Category <span style="color:red">*</span></label>
+                                <select id="category" class="form-control">
+                                    <option value="Medicine">Medicine</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row mt-2">
+                            <div class="col-md-6">
+                                <label>Stock Quantity</label>
+                                <input id="itemstock" type="number" step="0.01" class="form-control" />
+                            </div>
+                        </div>
+
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" onclick="saveStockItem()">Save Item</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+
+        let grid;
+        let editingId = null;
+        let stockMain = [];
+
+        var columns = [
+            { type: 'checkbox', width: 50 },
+            { field: 'srno', headerText: 'S.No.', textAlign: 'Right', width: 80 },
+            { field: 'name', headerText: 'Item Name', width: 200 },
+            { field: 'category', headerText: 'Category', width: 150 },
+            { field: 'itemstock', headerText: 'Stock Qty', width: 120, textAlign: 'Right' },
+            { field: 'isactive', headerText: 'Active', width: 100 },
+            { field: 'createdon', headerText: 'Created On', type: 'date', format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' }, width: 160, visible: false },
+            { field: 'id', visible: false }
+        ];
+
+        function initGrid(columns, gridId) {
+
+            ej.grids.Grid.Inject(
+                ej.grids.Filter,
+                ej.grids.Page,
+                ej.grids.Sort,
+                ej.grids.Toolbar,
+                ej.grids.ColumnChooser,
+                ej.grids.ExcelExport,
+                ej.grids.PdfExport
+            );
+
+            grid = new ej.grids.Grid({
+                dataSource: [],
+                allowPaging: true,
+                pageSettings: { pageSize: 10 },
+                allowSorting: true,
+                allowFiltering: true,
+                filterSettings: { type: 'Excel' },
+                showColumnChooser: true,
+                selectionSettings: { type: 'Multiple' },
+
+                toolbar: [
+                    'ColumnChooser',
+                    'Search',
+                    { prefixIcon: 'e-icons e-excelexport', id: 'excelExport' },
+                    { prefixIcon: 'e-icons e-pdfexport', id: 'pdfExport' },
+                    { prefixIcon: 'e-icons e-refresh', id: 'refreshGrid' },
+                    { text: 'New Item', prefixIcon: 'e-icons e-plus', id: 'newItem' },
+                    { text: 'Edit Item', prefixIcon: 'e-icons e-edit', id: 'editItem', disabled: true },
+                    { text: 'Delete Item', prefixIcon: 'e-icons e-delete', id: 'deleteItem' }
+                ],
+
+                rowSelected: toggleEditButton,
+                rowDeselected: toggleEditButton,
+                allowExcelExport: true,
+                allowPdfExport: true,
+                toolbarClick: function (args) {
+                    if (args.item.id === 'excelExport') {
+                        grid.excelExport({
+                            fileName: `Medicine_${formatDate(new Date())}.xlsx`,
+                            exportType: 'AllPages', // or 'AllPages'
+                        });
+                    }
+
+                    if (args.item.id === 'pdfExport')
+                        grid.pdfExport();
+
+                    if (args.item.id === 'refreshGrid')
+                        loadStockItems();
+
+                    if (args.item.id === 'newItem')
+                        openStockModal();
+
+                    if (args.item.id === 'editItem')
+                        editStockItem();
+
+                    if (args.item.id === 'deleteItem')
+                        deleteStockItems();
+                },
+
+                columns: columns
+            });
+
+            grid.appendTo('#' + gridId);
+
+            setTimeout(new function () {
+debugger;
+                document.getElementById(gridId + '_toolbarItems').style.setProperty('height', '10px', 'important');
+            }, 100);
+
+        }
+
+        function toggleEditButton() {
+            const selected = grid.getSelectedRecords();
+            const editBtn = grid.toolbarModule.toolbar.items.find(x => x.id === "editItem");
+            if (!editBtn) return;
+            editBtn.disabled = selected.length !== 1;
+        }
+
+        async function loadStockItems() {
+
+            const items = await DBHandler.fetchEntityRecords(
+                'frontdeskstockitem',
+                'frontdeskstockitem.*',
+                'frontdeskstockitem.createdon',
+                'desc',
+                '',
+                true,
+                0,
+                ''
+            );
+
+            stockMain = items || [];
+
+            let sr = 1;
+
+            const rows = stockMain.map(i => ({
+                id: i.id,
+                srno: sr++,
+                name: i.name,
+                category: i.category,
+                itemstock: i.itemstock,
+                isactive: i.isactive == 1 ? "Yes" : "No",
+                createdon: normalizeDate(i.createdon)
+            }));
+
+            grid.dataSource = rows;
+            grid.refresh();
+        }
+
+        function openStockModal() {
+            new bootstrap.Modal(
+                document.getElementById('stockItemModal'),
+                { backdrop: 'static', keyboard: false }
+            ).show();
+        }
+
+        function editStockItem() {
+
+            const selected = grid.getSelectedRecords();
+            if (selected.length !== 1)
+                return alert("Please select one item to edit");
+
+            const record = selected[0];
+            editingId = record.id;
+
+            document.getElementById('name').value = record.name;
+            document.getElementById('category').value = record.category;
+            document.getElementById('itemstock').value = record.itemstock;
+
+            document.querySelector('#stockItemModal .modal-title').innerText = "Edit Stock Item";
+
+            openStockModal();
+        }
+
+        async function saveStockItem() {
+
+            const name = document.getElementById('name').value.trim();
+            const category = document.getElementById('category').value;
+            const itemstock = document.getElementById('itemstock').value;
+            const btn = event.target;
+
+            if (!name) return alert("Please enter item name");
+            if (!category) return alert("Please select category");
+
+            try {
+
+                btn.disabled = true;
+                btn.innerText = "Saving...";
+
+                await DBHandler.submitRecordData('frontdeskstockitem', {
+                    name,
+                    category,
+                    itemstock,
+                }, editingId, false);
+
+                bootstrap.Modal.getInstance(
+                    document.getElementById('stockItemModal')
+                ).hide();
+
+                editingId = null;
+                document.querySelector('#stockItemModal .modal-title').innerText = "Add Stock Item";
+                document.getElementById('stockItemForm').reset();
+
+                loadStockItems();
+
+            } catch (err) {
+                console.error(err);
+                alert("Failed to save stock item");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Save Item";
+            }
+        }
+
+        async function deleteStockItems() {
+
+            const selected = grid.getSelectedRecords();
+            if (!selected.length)
+                return alert("Please select item(s) to delete");
+
+            if (!confirm(`Delete ${selected.length} item(s)?`))
+                return;
+
+            const ids = selected.map(r => r.id);
+
+            await deleteRecordData('frontdeskstockitem', ids, true, true);
+
+            loadStockItems();
+        }
+
+        function normalizeDate(val) {
+            if (!val) return null;
+            const d = val instanceof Date ? val : new Date(val);
+            return isNaN(d) ? null : d;
+        }
+
+        $(document).ready(() => {
+            initGrid(columns, 'stockItemGrid');
+            loadStockItems();
+        });
+
+    </script>

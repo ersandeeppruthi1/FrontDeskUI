@@ -1,0 +1,1141 @@
+<div class="container2">
+        <div id="solutionPackageGrid"></div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal fade" id="solutionPackageModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Add Solution Package</h5>
+                    <button type="button" class="close" data-bs-dismiss="modal">
+                        <span>&times;</span>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="solutionPackageForm">
+
+                        <div class="row g-3">
+
+                            <div class="col-md-6">
+                                <label>Name <span class="text-danger">*</span></label>
+                                <input type="text" id="sp_name" class="form-control" required />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label>Version</label>
+                                <input type="text" id="sp_version" class="form-control" />
+                            </div>
+
+                            <div class="col-md-12">
+                                <label>Description</label>
+                                <input type="text" id="sp_description" class="form-control" />
+                            </div>
+
+                            <div class="col-md-12">
+                                <label>Components <span class="text-muted">(Add Web Resources or Entities)</span></label>
+                                <ul class="nav nav-tabs mb-2" id="sp_component_tabs">
+                                    <li class="nav-item">
+                                        <a class="nav-link active" href="#" onclick="switchComponentTab('webresource',this);return false;">Web Resources</a>
+                                    </li>
+                                    <li class="nav-item">
+                                        <a class="nav-link" href="#" onclick="switchComponentTab('entity',this);return false;">Entities</a>
+                                    </li>
+                                    <li class="nav-item">
+                                        <a class="nav-link" href="#" onclick="switchComponentTab('menu',this);return false;">Menu</a>
+                                    </li>
+                                    <li class="nav-item">
+                                        <a class="nav-link" href="#" onclick="switchComponentTab('permission',this);return false;">Permission</a>
+                                    </li>
+                                </ul>
+                                <div class="input-group mb-2">
+                                    <input type="text" id="sp_comp_search" class="form-control" placeholder="Search..." oninput="renderAvailableComponents()" />
+                                </div>
+                                <div style="border:1px solid #dee2e6; border-radius:4px; max-height:150px; overflow-y:auto;">
+                                    <table class="table table-sm table-hover mb-0">
+                                        <thead class="table-light sticky-top">
+                                            <tr><th style="width:65px"></th><th>Name</th><th id="sp_avail_col3_header">Type</th></tr>
+                                        </thead>
+                                        <tbody id="sp_avail_body"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div class="col-md-12">
+                                <label>Selected Components</label>
+                                <div style="border:1px solid #dee2e6; border-radius:4px; max-height:150px; overflow-y:auto;">
+                                    <table class="table table-sm mb-0">
+                                        <thead class="table-light sticky-top">
+                                            <tr><th>Name</th><th style="width:110px">Type</th><th style="width:50px"></th></tr>
+                                        </thead>
+                                        <tbody id="sp_selected_body"><tr><td colspan="3" class="text-muted text-center">No components selected</td></tr></tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div class="col-md-12">
+                                <label>Components JSON</label>
+                                <textarea id="sp_components_json" class="form-control" rows="4" disabled style="font-size:12px; background:#f8f9fa;"></textarea>
+                            </div>
+
+                        </div>
+
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-primary" onclick="saveSolutionPackage()">Save</button>
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Import History Modal -->
+    <div class="modal fade" id="importHistoryModal" tabindex="-1">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Import History</h5>
+                    <button type="button" class="close" data-bs-dismiss="modal">
+                        <span>&times;</span>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div id="importHistoryGrid"></div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+
+        let solutionPackageGrid;
+        let editingSolutionPackageId = null;
+        let solutionPackageModal;
+        let webResourcesData = [];
+        let entitiesData = [];
+        let entityColumnsData = [];
+        let masterMenusData = [];
+        let masterPermissionsData = [];
+        let selectedComponents = []; // array of {id, name, type:'webresource'|'entity'|'entitycolumn'|'menu'|'permission', subtype, entityid?}
+        let activeComponentTab = 'webresource';
+        let importHistoryGrid;
+        let importHistoryModal;
+
+        var solutionPackageColumns = [
+            { type: 'checkbox', width: 50 },
+            { field: 'srno', headerText: 'S.No', width: 80, textAlign: 'Right' },
+            { field: 'name', headerText: 'Name', width: 200 },
+            { field: 'version', headerText: 'Version', width: 120 },
+            { field: 'description', headerText: 'Description', width: 250 },
+            { field: 'componentsCount', headerText: 'Components', width: 120, textAlign: 'Right' },
+            { field: 'isactive', headerText: 'Active', width: 100 },
+            {
+                field: 'createdon',
+                headerText: 'Created On',
+                type: 'date',
+                format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' },
+                width: 160
+            },
+            { field: 'id', visible: false },
+            { field: 'components', visible: false }
+        ];
+
+        // INIT GRID
+        function initSolutionPackageGrid() {
+
+            ej.grids.Grid.Inject(
+                ej.grids.Page,
+                ej.grids.Sort,
+                ej.grids.Filter,
+                ej.grids.Toolbar,
+                ej.grids.ExcelExport,
+                ej.grids.PdfExport
+            );
+
+            solutionPackageGrid = new ej.grids.Grid({
+
+                dataSource: [],
+                allowPaging: true,
+                allowSorting: true,
+                allowFiltering: true,
+                filterSettings: { type: 'Excel' },
+                pageSettings: { pageSize: 10 },
+
+                toolbar: [
+                    'Search',
+                    { text: 'New', prefixIcon: 'e-icons e-plus', id: 'new' },
+                    { text: 'Edit', prefixIcon: 'e-icons e-edit', id: 'edit' },
+                    { text: 'Delete', prefixIcon: 'e-icons e-delete', id: 'delete' },
+                    { text: 'Export Package', prefixIcon: 'e-icons e-download', id: 'export' },
+                    { text: 'Import Package', prefixIcon: 'e-icons e-upload', id: 'import' },
+                    { text: 'Import History', prefixIcon: 'e-icons e-history', id: 'history' }
+                ],
+
+                columns: solutionPackageColumns,
+
+                toolbarClick: function (args) {
+
+                    if (args.item.id === 'new') {
+                        clearSolutionPackageForm();
+                        editingSolutionPackageId = null;
+                        document.querySelector('#solutionPackageModal .modal-title').innerText = "Add Solution Package";
+                        openSolutionPackageModal();
+                    }
+
+                    if (args.item.id === 'edit') {
+                        editSolutionPackage();
+                    }
+
+                    if (args.item.id === 'delete') {
+                        deleteSolutionPackage();
+                    }
+
+                    if (args.item.id === 'export') {
+                        exportSolutionPackage();
+                    }
+
+                    if (args.item.id === 'import') {
+                        triggerImportFile();
+                    }
+
+                    if (args.item.id === 'history') {
+                        showImportHistory();
+                    }
+                }
+            });
+
+            solutionPackageGrid.appendTo('#solutionPackageGrid');
+        }
+
+
+        // LOAD DATA
+        async function loadSolutionPackages() {
+
+            const data = await DBHandler.fetchEntityRecords(
+                'solutionpackage',
+                '*',
+                'createdon',
+                'desc',
+                '',
+                true,
+                0,
+                ''
+            );
+
+            let sr = 1;
+
+            solutionPackageGrid.dataSource = (data || []).map(r => ({
+                ...r,
+                srno: sr++,
+                isactiveid: r.isactive,
+                isactive: r.isactive == 1 ? "Yes" : "No",
+                componentsCount: r.components ? JSON.parse(r.components).length : 0
+            }));
+
+            solutionPackageGrid.refresh();
+        }
+
+        // LOAD WEB RESOURCES
+        async function loadWebResources() {
+            webResourcesData = await DBHandler.fetchEntityRecords('webresource', 'id,name,title,resourcetype', 'name', 'asc', '', true, 0, '') || [];
+        }
+
+        async function loadEntities() {
+            entitiesData = await DBHandler.fetchEntityRecords('entities', 'id,name,physicalname', 'name', 'asc', '', true, 0, '') || [];
+        }
+
+        async function loadEntityColumns() {
+            entityColumnsData = await DBHandler.fetchEntityRecords('entitycolumn', 'id,name,entityid,physicalname,columntype', 'name', 'asc', '', true, 0, '') || [];
+        }
+
+        async function loadMasterMenus() {
+            masterMenusData = await DBHandler.fetchEntityRecords('mastermenu', 'id,name,menuhtml,menujson', 'name', 'asc', '', true, 0, '') || [];
+        }
+
+        async function loadMasterPermissions() {
+            masterPermissionsData = await DBHandler.fetchEntityRecords('masterpermission', 'id,name,permissionjson', 'name', 'asc', '', true, 0, '') || [];
+        }
+
+
+        // MODAL
+        function openSolutionPackageModal() {
+            if (!solutionPackageModal) {
+                solutionPackageModal = new bootstrap.Modal(document.getElementById('solutionPackageModal'));
+            }
+            activeComponentTab = 'webresource';
+            document.getElementById('sp_comp_search').value = '';
+            const tabs = document.querySelectorAll('#sp_component_tabs .nav-link');
+            tabs.forEach((tab, index) => tab.classList.toggle('active', index === 0));
+            renderAvailableComponents();
+            renderSelectedComponents();
+            solutionPackageModal.show();
+        }
+
+        function switchComponentTab(type, el) {
+            activeComponentTab = type;
+            document.getElementById('sp_comp_search').value = '';
+            document.querySelectorAll('#sp_component_tabs .nav-link').forEach(a => a.classList.remove('active'));
+            el.classList.add('active');
+            renderAvailableComponents();
+        }
+
+        function renderAvailableComponents() {
+            const search = (document.getElementById('sp_comp_search').value || '').toLowerCase();
+            const tbody = document.getElementById('sp_avail_body');
+            const selectedIds = selectedComponents.filter(r => r.type === activeComponentTab).map(r => r.id);
+
+            if (activeComponentTab === 'webresource') {
+                document.getElementById('sp_avail_col3_header').innerText = 'Type';
+                const filtered = webResourcesData.filter(r =>
+                    !selectedIds.includes(r.id) && (r.name || '').toLowerCase().includes(search)
+                );
+                if (!filtered.length) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-muted text-center">No web resources found</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = filtered.map(r =>
+                    `<tr>
+                            <td><button type="button" class="btn btn-sm btn-success py-0 px-1" onclick="addComponent('${r.id}','webresource')"><i class="fa fa-plus"></i> Add</button></td>
+                            <td>${r.name}</td>
+                            <td><span class="badge bg-secondary">${r.resourcetype || ''}</span></td>
+                        </tr>`
+                ).join('');
+            } else if (activeComponentTab === 'entity') {
+                document.getElementById('sp_avail_col3_header').innerText = 'Columns';
+                const filtered = entitiesData.filter(r =>
+                    !selectedIds.includes(r.id) && (r.name || '').toLowerCase().includes(search)
+                );
+                if (!filtered.length) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-muted text-center">No entities found</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = filtered.map(r => {
+                    const colCount = entityColumnsData.filter(c => c.entityid == r.id).length;
+                    return `<tr>
+                            <td><button type="button" class="btn btn-sm btn-success py-0 px-1" onclick="addComponent('${r.id}','entity')"><i class="fa fa-plus"></i> Add</button></td>
+                            <td>${r.name}</td>
+                            <td><span class="badge bg-info text-dark">${colCount} col(s)</span></td>
+                        </tr>`;
+                }).join('');
+            } else if (activeComponentTab === 'menu') {
+                document.getElementById('sp_avail_col3_header').innerText = 'Menu JSON';
+                const filtered = masterMenusData.filter(r =>
+                    !selectedIds.includes(r.id) && (r.name || '').toLowerCase().includes(search)
+                );
+                if (!filtered.length) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-muted text-center">No menu records found</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = filtered.map(r =>
+                    `<tr>
+                            <td><button type="button" class="btn btn-sm btn-success py-0 px-1" onclick="addComponent('${r.id}','menu')"><i class="fa fa-plus"></i> Add</button></td>
+                            <td>${r.name}</td>
+                            <td><span class="badge bg-secondary">${r.menujson ? 'Yes' : 'No'}</span></td>
+                        </tr>`
+                ).join('');
+            } else {
+                document.getElementById('sp_avail_col3_header').innerText = 'Permission JSON';
+                const filtered = masterPermissionsData.filter(r =>
+                    !selectedIds.includes(r.id) && (r.name || '').toLowerCase().includes(search)
+                );
+                if (!filtered.length) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-muted text-center">No permission records found</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = filtered.map(r =>
+                    `<tr>
+                            <td><button type="button" class="btn btn-sm btn-success py-0 px-1" onclick="addComponent('${r.id}','permission')"><i class="fa fa-plus"></i> Add</button></td>
+                            <td>${r.name}</td>
+                            <td><span class="badge bg-secondary">${r.permissionjson ? 'Yes' : 'No'}</span></td>
+                        </tr>`
+                ).join('');
+            }
+        }
+
+        function addComponent(id, type) {
+            if (selectedComponents.find(r => r.id == id && r.type === type)) return;
+            if (type === 'webresource') {
+                const wr = webResourcesData.find(r => r.id == id);
+                if (!wr) return;
+                selectedComponents.push({ id: wr.id, name: wr.name, type: 'webresource', subtype: wr.resourcetype || '' });
+            } else if (type === 'entity') {
+                const entity = entitiesData.find(r => r.id == id);
+                if (!entity) return;
+                selectedComponents.push({ id: entity.id, name: entity.name, type: 'entity', subtype: entity.physicalname || '' });
+                const cols = entityColumnsData.filter(c => c.entityid == id);
+                for (const col of cols) {
+                    if (!selectedComponents.find(r => r.id == col.id && r.type === 'entitycolumn')) {
+                        selectedComponents.push({ id: col.id, name: col.name, type: 'entitycolumn', subtype: col.columntype || '', entityid: col.entityid });
+                    }
+                }
+            } else if (type === 'menu') {
+                const menu = masterMenusData.find(r => r.id == id);
+                if (!menu) return;
+                selectedComponents.push({ id: menu.id, name: menu.name, type: 'menu' });
+            } else if (type === 'permission') {
+                const permission = masterPermissionsData.find(r => r.id == id);
+                if (!permission) return;
+                selectedComponents.push({ id: permission.id, name: permission.name, type: 'permission' });
+            }
+            renderAvailableComponents();
+            renderSelectedComponents();
+        }
+
+        function removeComponent(id, type) {
+            selectedComponents = selectedComponents.filter(r => !(r.id == id && r.type === type));
+            if (type === 'entity') {
+                selectedComponents = selectedComponents.filter(r => !(r.type === 'entitycolumn' && r.entityid == id));
+            }
+            renderAvailableComponents();
+            renderSelectedComponents();
+        }
+
+        function renderSelectedComponents() {
+            const tbody = document.getElementById('sp_selected_body');
+            if (!selectedComponents.length) {
+                tbody.innerHTML = '<tr><td colspan="3" class="text-muted text-center">No components selected</td></tr>';
+                document.getElementById('sp_components_json').value = '';
+                return;
+            }
+            const typeBadge = { webresource: 'bg-primary', entity: 'bg-success', entitycolumn: 'bg-secondary', menu: 'bg-warning text-dark', permission: 'bg-dark' };
+            tbody.innerHTML = selectedComponents.map(r =>
+                `<tr>
+                        <td>${r.name}</td>
+                        <td><span class="badge ${typeBadge[r.type] || 'bg-secondary'}">${r.type}</span></td>
+                        <td><button type="button" class="btn btn-sm btn-danger py-0 px-1" onclick="removeComponent('${r.id}','${r.type}')"><i class="fa fa-times"></i></button></td>
+                    </tr>`
+            ).join('');
+            const jsonOut = {
+                webResources: selectedComponents.filter(r => r.type === 'webresource').map(r => ({ id: r.id, name: r.name })),
+                entities: selectedComponents.filter(r => r.type === 'entity').map(r => ({ id: r.id, name: r.name })),
+                entityColumns: selectedComponents.filter(r => r.type === 'entitycolumn').map(r => ({ id: r.id, name: r.name, entityid: r.entityid })),
+                menus: selectedComponents.filter(r => r.type === 'menu').map(r => ({ id: r.id, name: r.name })),
+                permissions: selectedComponents.filter(r => r.type === 'permission').map(r => ({ id: r.id, name: r.name }))
+            };
+            document.getElementById('sp_components_json').value = JSON.stringify(jsonOut, null, 2);
+        }
+
+        function clearSolutionPackageForm() {
+            document.getElementById('solutionPackageForm').reset();
+            selectedComponents = [];
+            activeComponentTab = 'webresource';
+        }
+
+        function escapeSqlValue(value) {
+            return String(value || '').replace(/'/g, "''");
+        }
+
+        async function getPackageByName(name) {
+            const safeName = escapeSqlValue(name);
+            const existing = await DBHandler.fetchEntityRecords(
+                'solutionpackage',
+                'id,name,version,description,components',
+                'createdon',
+                'desc',
+                `name='${safeName}'`,
+                false,
+                1
+            );
+            return existing && existing.length ? existing[0] : null;
+        }
+
+        async function upsertLatestSolutionPackage(packageData, editingId = null) {
+            const existingByName = await getPackageByName(packageData.name);
+            let targetId = editingId;
+
+            // Keep one row per package name. If this is a new save/import and name already exists,
+            // update that row instead of creating a duplicate package row.
+            if (!targetId && existingByName) {
+                targetId = existingByName.id;
+            }
+
+            await DBHandler.submitRecordData('solutionpackage', packageData, targetId, false);
+        }
+
+
+        // EDIT
+        function editSolutionPackage() {
+
+            const selected = solutionPackageGrid.getSelectedRecords();
+            if (selected.length !== 1) {
+                return alert("Select one record to edit");
+            }
+
+            const r = selected[0];
+            editingSolutionPackageId = r.id;
+
+            document.getElementById('sp_name').value = r.name;
+            document.getElementById('sp_version').value = r.version;
+            document.getElementById('sp_description').value = r.description;
+
+            document.querySelector('#solutionPackageModal .modal-title').innerText = "Edit Solution Package";
+
+            // Pre-load selected components before opening modal
+            selectedComponents = [];
+            if (r.components) {
+                try {
+                    const parsed = JSON.parse(r.components);
+                    if (Array.isArray(parsed) && parsed.length && parsed[0].type) {
+                        selectedComponents = parsed.map(c => ({ ...c }));
+                    }
+                } catch (e) {
+                    console.error('Failed to parse components', e);
+                }
+            }
+
+            openSolutionPackageModal();
+        }
+
+
+        // SAVE
+        async function saveSolutionPackage() {
+
+            const name = document.getElementById('sp_name').value.trim();
+            if (!name) return alert("Name is required");
+
+            // Auto-increment version
+            let version = document.getElementById('sp_version').value.trim();
+            version = incrementVersion(version);
+
+            await upsertLatestSolutionPackage({
+
+                name: name,
+                version: version,
+                description: document.getElementById('sp_description').value,
+                components: JSON.stringify(selectedComponents),
+
+            }, editingSolutionPackageId);
+
+            bootstrap.Modal.getInstance(document.getElementById('solutionPackageModal')).hide();
+
+            editingSolutionPackageId = null;
+            loadSolutionPackages();
+        }
+
+        // AUTO-INCREMENT VERSION
+        function incrementVersion(version) {
+            if (!version) return '1.0.1';
+
+            // Match version pattern like 1.0.0, 1.2, v1.0.0, etc.
+            const match = version.match(/^(v?)(\d+(?:\.\d+)*)$/i);
+
+            if (!match) {
+                // If not a valid version format, append .1
+                return version + '.1';
+            }
+
+            const prefix = match[1]; // 'v' or ''
+            const versionParts = match[2].split('.');
+
+            // Increment the last digit
+            const lastIndex = versionParts.length - 1;
+            versionParts[lastIndex] = String(parseInt(versionParts[lastIndex]) + 1);
+
+            return prefix + versionParts.join('.');
+        }
+
+
+        // DELETE
+        async function deleteSolutionPackage() {
+
+            const selected = solutionPackageGrid.getSelectedRecords();
+            if (!selected.length) return alert("Select record(s) to delete");
+
+            if (!confirm("Delete selected solution package(s)?")) return;
+
+            const ids = selected.map(r => r.id);
+
+            await deleteRecordData('solutionpackage', ids, true, true);
+
+            loadSolutionPackages();
+        }
+
+        // EXPORT PACKAGE
+        async function exportSolutionPackage() {
+
+            const selected = solutionPackageGrid.getSelectedRecords();
+            if (selected.length !== 1) return alert("Select one package to export");
+
+            const pkg = selected[0];
+            if (!pkg.components) return alert("No components in this package");
+
+            let components = [];
+            try {
+                components = JSON.parse(pkg.components);
+            } catch (e) {
+                return alert("Invalid components data");
+            }
+            if (!components.length) return alert("No components to export");
+
+            const wrItems = components.filter(c => c.type === 'webresource');
+            const entityItems = components.filter(c => c.type === 'entity');
+            const colItems = components.filter(c => c.type === 'entitycolumn');
+            const menuItems = components.filter(c => c.type === 'menu');
+            const permissionItems = components.filter(c => c.type === 'permission');
+            const totalSteps = wrItems.length + entityItems.length + colItems.length + menuItems.length + permissionItems.length;
+
+            showProgressOverlay('Exporting Package', 0, totalSteps, 'Starting export...');
+
+            let done = 0;
+
+            const webResources = [];
+            for (const c of wrItems) {
+                const data = await DBHandler.fetchEntityRecords('webresource', '*', 'name', 'asc', `id='${c.id}'`, false, 1);
+                if (data && data.length) webResources.push(data[0]);
+                done++;
+                showProgressOverlay('Exporting Package', done, totalSteps, `Fetching web resources... (${webResources.length}/${wrItems.length})`);
+            }
+
+            const entities = [];
+            for (const c of entityItems) {
+                const data = await DBHandler.fetchEntityRecords('entities', '*', 'name', 'asc', `id='${c.id}'`, false, 1);
+                if (data && data.length) entities.push(data[0]);
+                done++;
+                showProgressOverlay('Exporting Package', done, totalSteps, `Fetching entities... (${entities.length}/${entityItems.length})`);
+            }
+
+            const entityColumns = [];
+            for (const c of colItems) {
+                const data = await DBHandler.fetchEntityRecords('entitycolumn', '*', 'name', 'asc', `id='${c.id}'`, false, 1);
+                if (data && data.length) entityColumns.push(data[0]);
+                done++;
+                showProgressOverlay('Exporting Package', done, totalSteps, `Fetching columns... (${entityColumns.length}/${colItems.length})`);
+            }
+
+            const menus = [];
+            for (const c of menuItems) {
+                const data = await DBHandler.fetchEntityRecords('mastermenu', '*', 'name', 'asc', `id='${c.id}'`, false, 1);
+                if (data && data.length) menus.push(data[0]);
+                done++;
+                showProgressOverlay('Exporting Package', done, totalSteps, `Fetching menus... (${menus.length}/${menuItems.length})`);
+            }
+
+            const permissions = [];
+            for (const c of permissionItems) {
+                const data = await DBHandler.fetchEntityRecords('masterpermission', '*', 'name', 'asc', `id='${c.id}'`, false, 1);
+                if (data && data.length) permissions.push(data[0]);
+                done++;
+                showProgressOverlay('Exporting Package', done, totalSteps, `Fetching permissions... (${permissions.length}/${permissionItems.length})`);
+            }
+
+            showProgressOverlay('Exporting Package', totalSteps, totalSteps, 'Building package...');
+
+            const exportData = {
+                packageName: pkg.name,
+                version: pkg.version,
+                description: pkg.description,
+                exportedOn: new Date().toISOString(),
+                webResources,
+                entities,
+                entityColumns,
+                menus,
+                permissions
+            };
+
+            const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${pkg.name}_${pkg.version || 'v1.0'}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+
+            hideProgressOverlay();
+            showToast(`Exported: ${webResources.length} web resource(s), ${entities.length} entit(ies), ${entityColumns.length} column(s), ${menus.length} menu(s), ${permissions.length} permission(s)`);
+        }
+
+        function showProgressOverlay(title, done, total, label) {
+            const overlay = document.getElementById('exportProgressOverlay');
+            const heading = document.getElementById('exportProgressTitle');
+            const bar = document.getElementById('exportProgressBar');
+            const pct = document.getElementById('exportProgressPct');
+            const lbl = document.getElementById('exportProgressLabel');
+            const pctVal = total > 0 ? Math.round((done / total) * 100) : 0;
+            overlay.style.display = 'flex';
+            heading.innerText = title || 'Processing';
+            bar.style.width = pctVal + '%';
+            pct.innerText = pctVal + '%';
+            lbl.innerText = label || '';
+        }
+
+        function hideProgressOverlay() {
+            document.getElementById('exportProgressOverlay').style.display = 'none';
+        }
+
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('exportToast');
+            toast.className = '';
+            toast.id = 'exportToast';
+            toast.classList.add(type === 'error' ? 'error' : 'show-host');
+            document.getElementById('exportToastMsg').innerText = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 4000);
+        }
+
+        // IMPORT PACKAGE
+        function triggerImportFile() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = async (ev) => {
+                    try {
+                        const importData = JSON.parse(ev.target.result);
+                        await importSolutionPackage(importData);
+                    } catch (err) {
+                        showToast('Failed to parse JSON file: ' + err.message, 'error');
+                    }
+                };
+                reader.readAsText(file);
+            };
+            input.click();
+        }
+
+        async function importSolutionPackage(importData) {
+
+            const wrCount = (importData.webResources || []).length;
+            const entityCount = (importData.entities || []).length;
+            const colCount = (importData.entityColumns || []).length;
+            const menuCount = (importData.menus || []).length;
+            const permissionCount = (importData.permissions || []).length;
+            const totalSteps = wrCount + entityCount + colCount + menuCount + permissionCount;
+            const sourceEntities = importData.entities || [];
+            const entityIdMap = {};
+
+            async function resolveTargetEntityId(sourceEntityId) {
+                if (!sourceEntityId) return null;
+                if (entityIdMap[sourceEntityId]) return entityIdMap[sourceEntityId];
+
+                const sourceEntity = sourceEntities.find(e => e.id == sourceEntityId);
+                if (!sourceEntity) return null;
+
+                const targetEntity = await DBHandler.fetchEntityRecords(
+                    'entities',
+                    'id,name,physicalname',
+                    'name',
+                    'asc',
+                    `name='${sourceEntity.name}'`,
+                    false,
+                    1
+                );
+
+                if (targetEntity && targetEntity.length) {
+                    entityIdMap[sourceEntityId] = targetEntity[0].id;
+                    return targetEntity[0].id;
+                }
+
+                return null;
+            }
+
+            if (!wrCount && !entityCount && !colCount && !menuCount && !permissionCount) {
+                showToast('Invalid package format', 'error');
+                return;
+            }
+
+            if (!confirm(`Import "${importData.packageName}"?\n${wrCount} web resource(s), ${entityCount} entit(ies), ${colCount} column(s), ${menuCount} menu(s), ${permissionCount} permission(s)`)) return;
+
+            let imported = 0, updated = 0, errors = 0;
+            let done = 0;
+
+            showProgressOverlay('Importing Package', 0, totalSteps, 'Starting import...');
+
+            for (const ent of (importData.entities || [])) {
+                try {
+                    const existing = await DBHandler.fetchEntityRecords('entities', 'id,name,physicalname', 'name', 'asc', `name='${ent.name}'`, false, 1);
+                    const existingId = existing && existing.length ? existing[0].id : null;
+                    const recordData = {
+                        name: ent.name, physicalname: ent.physicalname, icon: ent.icon
+                    };
+                    if (!existingId) {
+                        recordData.id = ent.id;
+                    }
+                    await DBHandler.submitRecordData('entities', recordData, existingId, false);
+
+                    const savedEntity = await DBHandler.fetchEntityRecords(
+                        'entities',
+                        'id,name,physicalname',
+                        'name',
+                        'asc',
+                        `name='${ent.name}'`,
+                        false,
+                        1
+                    );
+
+                    if (savedEntity && savedEntity.length) {
+                        entityIdMap[ent.id] = savedEntity[0].id;
+                    }
+
+                    existingId ? updated++ : imported++;
+                } catch (err) { console.error('Failed to import entity', ent.name, err); errors++; }
+                done++;
+                showProgressOverlay('Importing Package', done, totalSteps, `Importing entities... (${done}/${entityCount})`);
+            }
+
+            for (const col of (importData.entityColumns || [])) {
+                try {
+                    const resolvedEntityId = await resolveTargetEntityId(col.entityid);
+                    const resolvedLookupEntityId = await resolveTargetEntityId(col.lookupentityid);
+
+                    if (!resolvedEntityId) {
+                        console.error('Entity mapping not found for column', col.name, col.entityid);
+                        errors++;
+                        done++;
+                        showProgressOverlay('Importing Package', done, totalSteps, `Importing columns... (${done - entityCount}/${colCount})`);
+                        continue;
+                    }
+
+                    const existing = await DBHandler.fetchEntityRecords('entitycolumn', 'id', 'name', 'asc', `name='${col.name}' AND entityid='${resolvedEntityId}'`, false, 1);
+                    const existingId = existing && existing.length ? existing[0].id : null;
+                    const recordData = {
+                        entityid: resolvedEntityId, name: col.name, physicalname: col.physicalname,
+                        columntype: col.columntype, lookupentityid: resolvedLookupEntityId
+                    };
+                    if (!existingId) {
+                        recordData.id = col.id;
+                    }
+                    await DBHandler.submitRecordData('entitycolumn', recordData, existingId, false);
+                    existingId ? updated++ : imported++;
+                } catch (err) { console.error('Failed to import column', col.name, err); errors++; }
+                done++;
+                showProgressOverlay('Importing Package', done, totalSteps, `Importing columns... (${done - entityCount}/${colCount})`);
+            }
+
+            for (const wr of (importData.webResources || [])) {
+                try {
+                    const resolvedEntityId = await resolveTargetEntityId(wr.entityid);
+                    const existing = await DBHandler.fetchEntityRecords('webresource', 'id', 'name', 'asc', `id='${wr.id}'`, false, 1);
+                    const existingId = existing && existing.length ? existing[0].id : null;
+                    const recordData = {
+                        name: wr.name, title: wr.title, pagetitle: wr.pagetitle,
+                        resourcetype: wr.resourcetype, resourcetext: wr.resourcetext,
+                        entityid: resolvedEntityId, businessunitid: wr.businessunitid, icon: wr.icon
+                    };
+                    debugger;
+                    if (!existingId) {
+                        recordData.id = wr.id;
+                    }
+                    await DBHandler.submitRecordData('webresource', recordData, existingId, false);
+                    existingId ? updated++ : imported++;
+                } catch (err) { console.error('Failed to import webresource', wr.name, err); errors++; }
+                done++;
+                showProgressOverlay('Importing Package', done, totalSteps, `Importing web resources... (${done - entityCount - colCount}/${wrCount})`);
+            }
+
+            for (const menu of (importData.menus || [])) {
+                try {
+                    const existing = await DBHandler.fetchEntityRecords('mastermenu', 'id', 'name', 'asc', `name='${menu.name}'`, false, 1);
+                    const existingId = existing && existing.length ? existing[0].id : null;
+                    const recordData = {
+                        name: menu.name,
+                        menuhtml: menu.menuhtml,
+                        menujson: menu.menujson
+                    };
+                    await DBHandler.submitRecordData('mastermenu', recordData, existingId, false);
+                    existingId ? updated++ : imported++;
+                } catch (err) { console.error('Failed to import menu', menu.name, err); errors++; }
+                done++;
+                showProgressOverlay('Importing Package', done, totalSteps, `Importing menus... (${done - entityCount - colCount - wrCount}/${menuCount})`);
+            }
+
+            for (const permission of (importData.permissions || [])) {
+                try {
+                    const existing = await DBHandler.fetchEntityRecords('masterpermission', 'id', 'name', 'asc', `name='${permission.name}'`, false, 1);
+                    const existingId = existing && existing.length ? existing[0].id : null;
+                    const recordData = {
+                        name: permission.name,
+                        permissionjson: permission.permissionjson
+                    };
+                    if (!existingId && permission.id) {
+                        recordData.id = permission.id;
+                    }
+                    await DBHandler.submitRecordData('masterpermission', recordData, existingId, false);
+                    existingId ? updated++ : imported++;
+                } catch (err) { console.error('Failed to import permission', permission.name, err); errors++; }
+                done++;
+                showProgressOverlay('Importing Package', done, totalSteps, `Importing permissions... (${done - entityCount - colCount - wrCount - menuCount}/${permissionCount})`);
+            }
+
+            hideProgressOverlay();
+            showToast(`Import completed: ${imported} new, ${updated} updated, ${errors} error(s)`, errors ? 'error' : 'success');
+
+            const latestPackageComponents = [
+                ...(importData.webResources || []).map(r => ({ id: r.id, name: r.name, type: 'webresource', subtype: r.resourcetype || '' })),
+                ...(importData.entities || []).map(r => ({ id: r.id, name: r.name, type: 'entity', subtype: r.physicalname || '' })),
+                ...(importData.entityColumns || []).map(r => ({ id: r.id, name: r.name, type: 'entitycolumn', subtype: r.columntype || '', entityid: entityIdMap[r.entityid] || r.entityid })),
+                ...(importData.menus || []).map(r => ({ id: r.id, name: r.name, type: 'menu' })),
+                ...(importData.permissions || []).map(r => ({ id: r.id, name: r.name, type: 'permission' }))
+            ];
+
+            // Maintain a single latest row in solutionpackage for each package name.
+            await upsertLatestSolutionPackage({
+                name: importData.packageName || 'Imported Package',
+                version: importData.version || '1.0.0',
+                description: importData.description || '',
+                components: JSON.stringify(latestPackageComponents)
+            });
+
+            // Track import in history
+            await DBHandler.submitRecordData('solutionpackageimport', {
+                packagename: importData.packageName,
+                version: importData.version,
+                description: importData.description,
+                imported: imported,
+                updated: updated,
+                errors: errors,
+                packagedata: JSON.stringify(importData),
+                importedon: new Date().toISOString()
+            }, null, false);
+
+            await loadWebResources();
+            await loadEntities();
+            await loadEntityColumns();
+            await loadMasterMenus();
+            await loadMasterPermissions();
+            await loadSolutionPackages();
+        }
+
+        // SHOW IMPORT HISTORY
+        function showImportHistory() {
+            if (!importHistoryModal) {
+                importHistoryModal = new bootstrap.Modal(document.getElementById('importHistoryModal'));
+            }
+
+            if (!importHistoryGrid) {
+                initImportHistoryGrid();
+            }
+
+            loadImportHistory();
+            importHistoryModal.show();
+        }
+
+        // INIT IMPORT HISTORY GRID
+        function initImportHistoryGrid() {
+
+            const historyColumns = [
+                { field: 'srno', headerText: 'S.No', width: 80, textAlign: 'Right' },
+                { field: 'packagename', headerText: 'Package Name', width: 200 },
+                { field: 'version', headerText: 'Version', width: 120 },
+                { field: 'status', headerText: 'Status', width: 120 },
+                { field: 'imported', headerText: 'Imported', width: 100, textAlign: 'Right' },
+                { field: 'updated', headerText: 'Updated', width: 100, textAlign: 'Right' },
+                { field: 'errors', headerText: 'Errors', width: 100, textAlign: 'Right' },
+                {
+                    field: 'importedon',
+                    headerText: 'Imported On',
+                    type: 'date',
+                    format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' },
+                    width: 160
+                },
+                {
+                    headerText: 'Actions',
+                    width: 120,
+                    template: '<button class="btn btn-sm btn-primary" onclick="downloadImportPackage(&quot;${id}&quot;)"><i class="e-icons e-download"></i> Download</button>'
+                },
+                { field: 'id', visible: false }
+            ];
+
+            importHistoryGrid = new ej.grids.Grid({
+                dataSource: [],
+                allowPaging: true,
+                allowSorting: true,
+                allowFiltering: true,
+                filterSettings: { type: 'Excel' },
+                pageSettings: { pageSize: 10 },
+                columns: historyColumns
+            });
+
+            importHistoryGrid.appendTo('#importHistoryGrid');
+        }
+
+        // LOAD IMPORT HISTORY
+        async function loadImportHistory() {
+
+            const data = await DBHandler.fetchEntityRecords(
+                'solutionpackageimport',
+                '*',
+                'importedon',
+                'desc',
+                '',
+                true,
+                0,
+                ''
+            );
+
+            let sr = 1;
+
+            importHistoryGrid.dataSource = (data || []).map(r => ({
+                ...r,
+                srno: sr++,
+                status: r.errors > 0 ? 'Partial' : 'Success'
+            }));
+
+            importHistoryGrid.refresh();
+        }
+
+        // DOWNLOAD IMPORT PACKAGE
+        async function downloadImportPackage(importId) {
+
+            try {
+                showProgressOverlay('Downloading Package', 1, 2, 'Fetching package data...');
+
+                const data = await DBHandler.fetchEntityRecords(
+                    'solutionpackageimport',
+                    'packagename,version,packagedata',
+                    'importedon',
+                    'desc',
+                    `id='${importId}'`,
+                    false,
+                    1
+                );
+
+                if (!data || !data.length) {
+                    hideProgressOverlay();
+                    return alert('Import record not found');
+                }
+
+                const record = data[0];
+
+                if (!record.packagedata) {
+                    hideProgressOverlay();
+                    return alert('Package data not available');
+                }
+
+                showProgressOverlay('Downloading Package', 2, 2, 'Preparing download...');
+
+                // Download the package
+                const blob = new Blob([record.packagedata], { type: 'application/json' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${record.packagename}_${record.version || 'v1.0'}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+
+                hideProgressOverlay();
+                showToast('Package downloaded successfully', 'success');
+
+            } catch (err) {
+                hideProgressOverlay();
+                console.error('Download failed', err);
+                showToast('Failed to download package: ' + err.message, 'error');
+            }
+        }
+        $(document).ready(function () {
+            Promise.all([loadWebResources(), loadEntities(), loadEntityColumns(), loadMasterMenus(), loadMasterPermissions()]).then(() => {
+                initSolutionPackageGrid();
+                loadSolutionPackages();
+            });
+        });
+    </script>
+    <style>
+        #solutionPackageGrid_toolbarItems {
+            height: 10px !important;
+        }
+
+        #exportProgressOverlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.55);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #exportProgressBox {
+            background: #fff;
+            border-radius: 10px;
+            padding: 32px 40px;
+            min-width: 340px;
+            max-width: 90vw;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.22);
+        }
+
+            #exportProgressBox h6 {
+                font-weight: 600;
+                margin-bottom: 18px;
+                font-size: 1rem;
+            }
+
+        #exportProgressBar {
+            transition: width 0.2s ease;
+            background: linear-gradient(90deg, #0d6efd, #0dcaf0);
+        }
+
+        #exportProgressPct {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #0d6efd;
+            margin-top: 10px;
+        }
+
+        #exportProgressLabel {
+            font-size: 0.85rem;
+            color: #6c757d;
+            margin-top: 6px;
+        }
+
+        #exportToast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 10000;
+            min-width: 280px;
+            background: #198754;
+            color: #fff;
+            border-radius: 8px;
+            padding: 14px 20px;
+            font-size: 0.9rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+            #exportToast.error {
+                background: #dc3545;
+            }
+
+            #exportToast.show {
+                opacity: 1;
+                pointer-events: auto;
+            }
+    </style>
+
+    <!-- Export Progress Overlay -->
+    <div id="exportProgressOverlay">
+        <div id="exportProgressBox">
+            <h6><i class="fa fa-download me-2 text-primary"></i><span id="exportProgressTitle">Exporting Package</span></h6>
+            <div class="progress" style="height:18px; border-radius:9px;">
+                <div id="exportProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width:0%"></div>
+            </div>
+            <div id="exportProgressPct">0%</div>
+            <div id="exportProgressLabel">Preparing...</div>
+        </div>
+    </div>
+
+    <!-- Export Toast -->
+    <div id="exportToast">
+        <i class="fa fa-check-circle me-2"></i><span id="exportToastMsg"></span>
+    </div>

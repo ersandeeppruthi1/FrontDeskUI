@@ -1,0 +1,196 @@
+<div class="container mt-4">
+    <h2 class="text-center text-primary">Vastu Bill Deposit Amount</h2>
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <label class="form-label">Bill Number <span class="text-danger">*</span></label>
+            <select class="form-select" id="VastuBill" onchange="loadVastuBillItems()">
+                <!-- Options will be populated dynamically -->
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Pending Amount <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" value="" id="txtPendingAmount" readonly disabled>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Amount <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" value="" id="txtAmount">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Date <span class="text-danger">*</span></label>
+            <input type="date" class="form-control" value="" id="txtDate">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Payment Type <span class="text-danger">*</span></label>
+            <select class="form-control" id="ddlPaymentType">
+                <option value="Cash">Cash</option>
+                <option value="Online">Online</option>
+            </select>
+        </div>
+        <div class="d-flex justify-content-end">
+            <button class="btn btn-primary" onclick="submitVastuAmount()">Add Amount</button>
+        </div>
+    </div>
+
+    <div class="mt-4">
+        <div id="searchAndActionsContainer"></div>
+
+        <table class="table table-bordered" id="tableBody">
+            <thead>
+                <tr id="headingrow">
+                    <th>Date</th>
+                    <th>Payment Type</th>
+                    <th>Amount</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Data will be dynamically added here -->
+            </tbody>
+            <tfoot>
+                <tr id="trTotalBillAmount">
+                    <th colspan="3">
+                        <div class="text-end">
+                            <strong id="divTotalAmount">Total Amount: 0.00</strong>
+                        </div>
+                    </th>
+                    <th></th>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<script>
+
+    var vastubills = [];
+
+    async function loadDataonLoad() {
+        $('#txtDate').val(getDefaultValue('currentDate'));
+
+        createSearchAndActions('searchAndActionsContainer');
+
+        vastubills = await DBHandler.fetchEntityRecords(
+            'vastubill',
+            'id,name,billid,pendingamount,depositamount,totalamount',
+            'createdon',
+            'desc',
+            'pendingamount>0'
+        );
+
+        var vastubillid = getQueryStringParam('vastubillid');
+        if (vastubillid) {
+            $('#VastuBill').val(vastubillid).trigger('change');
+        }
+        loadEntityInControl($('#VastuBill'), vastubills, "billid", "id");
+    }
+
+    function submitVastuAmount() {
+        // Get values from input fields
+        let paymentType = $("#ddlPaymentType").val();
+        let date = $("#txtDate").val();
+        let amount = $("#txtAmount").val();
+        let pendingAmount = $("#txtPendingAmount").val();
+        let vastubill = $("#VastuBill").val();
+
+        // Validate if all required fields are filled
+        if (!paymentType || !date || !amount || !pendingAmount || !vastubill) {
+            alert("Please fill all fields!");
+            return;
+        }
+
+        // Prepare data for the API call
+        let billData = {
+            vastubillid: vastubill,
+            depositamount: amount,
+            date: date,
+            paymentType: paymentType
+        };
+
+        // Submit the data to the server
+        DBHandler.submitRecordData("vastubilldepositamount", billData)
+            .then(response => {
+                showSuccessMessage("Vastu Bill Deposit Amount saved successfully!");
+                $("#txtAmount").val("");
+                loadVastuBillItems();
+            });
+    }
+
+
+    async function refreshGrid() {
+        loadVastuBillItems();
+    }
+
+    async function loadVastuBillItems() {
+        let vastuBillId = $("#VastuBill").val();
+        if (!vastuBillId)
+            return;
+        let vastuBill = vastubills.filter(p => p.id == vastuBillId)[0];
+
+        $("#txtPendingAmount").val(formatIndianCurrency(vastuBill.pendingamount));
+
+        let tableBody = $("table tbody");
+        tableBody.empty();
+        tableBody.append('<tr><td colspan="100" class="text-center">Loading...</td></tr>');
+
+        const filterCondition = `vastubillid = '${vastuBillId}'`;
+        const vastuBillItems = await DBHandler.fetchEntityRecords(
+            'vastubilldepositamount',
+            'id,depositamount,date,paymenttype',
+            'createdon',
+            'desc',
+            filterCondition
+        );
+
+        let totalDepositAmount = vastuBillItems.reduce((sum, item) => sum + parseFloat(item.depositamount), 0);
+        let pendingAmount = vastuBill.totalamount - totalDepositAmount;
+
+        // Prepare data for the API call
+        let billData = {
+            depositamount: totalDepositAmount,
+            pendingamount: pendingAmount,
+        };
+        if (vastuBill && vastuBill.id) {
+            DBHandler.submitRecordData("vastubill", billData, vastuBill.id, false);
+            $("#txtPendingAmount").val(formatIndianCurrency(pendingAmount));
+        }
+
+        tableBody.empty();
+        let total = 0;
+
+        vastuBillItems.forEach(item => {
+            let paymentType = item.paymenttype || "Unknown";
+
+            total += parseFloat(item.depositamount);
+
+            tableBody.append(`
+                            <tr>
+                                <td>${formatDateInGrid(item.date)}</td>
+                                <td>${paymentType}</td>
+                                <td class="text-end">${formatIndianCurrency(item.depositamount)}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-danger" onclick="deleteVastuBillDepositAmount('${item.id}')">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `);
+        });
+
+        let balance = 0;
+        $("#divTotalAmount").text(`Total Amount: ${formatIndianCurrency(total + balance)}`);
+    }
+
+
+
+
+    async function deleteVastuBillDepositAmount(id) {
+        deleteRecord("vastubilldepositamount", id, loadVastuBillItems);
+    }
+
+    loadDataonLoad()
+
+    //$(document).ready(async () => {
+    //    loadDataonLoad();
+    //});
+
+</script>

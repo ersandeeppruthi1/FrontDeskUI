@@ -1,0 +1,204 @@
+    <div class="container py-4">
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label for="startDate" class="form-label">Start Date</label>
+                <input type="date" class="form-control" id="startDate">
+            </div>
+            <div class="col-md-6">
+                <label for="endDate" class="form-label">End Date</label>
+                <input type="date" class="form-control" id="endDate">
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <button class="btn btn-success" onclick="fetchReport()">Fetch Report</button>
+            <button class="btn btn-primary" onclick="exportToPDF2()">Export to PDF</button>
+            <button class="btn btn-success" onclick="addNewExpense()">Add New Expense</button>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="searchBox">Search</label>
+            <input type="text" class="form-control" id="searchBox" placeholder="Search expenses..." onkeyup="filterTable()">
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle" id="reportTable">
+                <thead class="table-light" id="headingrow">
+                    <tr>
+                        <th>Expense Name</th>
+                        <th>Amount</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <!-- Dynamic rows go here -->
+                </tbody>
+                <tfoot class="table-light" id="tableFooter">
+                    <tr>
+                        <th>Total</th>
+                        <th id="reportTotal">0.00</th>
+                        <th></th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let expenseData = [];
+
+        function fetchReport() {
+            const start = document.getElementById('startDate').value;
+            const end = document.getElementById('endDate').value;
+
+            const filter = `expensedate >= '${start}' AND expensedate <= '${end}'`;
+
+            DBHandler.fetchEntityRecord(
+                "bobyexpenses",
+                "id,amount,expensename,expensecategoryname,expensedate,expensecategory,createdon",
+                filter,
+                true
+            ).then(response => {
+                let total = 0;
+                const tbody = document.getElementById("tableBody");
+                tbody.innerHTML = "";
+
+                if (response && response.length > 0) {
+                    response.sort((a, b) => {
+                        const dateDiff = new Date(b.expensedate) - new Date(a.expensedate);
+                        if (dateDiff !== 0) {
+                            return dateDiff; // sort by expensedate (DESC)
+                        }
+                        return new Date(b.createdon) - new Date(a.createdon); // if same expensedate, sort by createdon (DESC)
+                    });
+
+
+                    response.forEach(record => {
+                        const amount = parseFloat(record.amount || 0);
+                        total += amount;
+
+                        // Format date to dd-MMM-yyyy
+                        const rawDate = new Date(record.expensedate);
+                        const formattedDate = rawDate.toLocaleDateString('en-GB', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric'
+                        }).replace(/ /g, '-'); // Example: "08-Jun-2025"
+
+                        const row = document.createElement("tr");
+                        row.innerHTML = `
+                                    <td>${record.expensecategoryname} - ${record.expensename}</td>
+                                    <td>${amount.toFixed(2)}</td>
+                                    <td>${formattedDate}</td>
+                                `;
+                        tbody.appendChild(row);
+                    });
+                }
+
+                document.getElementById("reportTotal").innerText = total.toFixed(2);
+            }).catch(error => {
+                console.error("Error loading expense data:", error);
+            });
+        }
+
+
+
+        function renderReportTable() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            let total = 0;
+
+            expenseData.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                                            <td>${item.name}</td>
+                                            <td>${item.amount.toFixed(2)}</td>
+                                            <td>${item.date}</td>
+                                        `;
+                tbody.appendChild(row);
+                total += item.amount;
+            });
+
+            document.getElementById('reportTotal').textContent = total.toFixed(2);
+        }
+
+        function filterTable() {
+            const term = document.getElementById("searchBox").value.toLowerCase();
+            const rows = document.querySelectorAll("#tableBody tr");
+
+            rows.forEach(row => {
+                const match = row.innerText.toLowerCase().includes(term);
+                row.style.display = match ? "" : "none";
+            });
+        }
+
+        function exportToPDF2() {
+            var config = {};
+            config.pagetitle = "Expense Report";
+            exportToPDF(config);
+            return;
+            const element = document.getElementById('reportTable');
+            if (!element) {
+                alert('Report table not found!');
+                return;
+            }
+
+            const pageTitle = config.pagetitle || 'Expense Report';
+
+            // Clone the table to manipulate before export
+            const clonedElement = element.cloneNode(true);
+
+            // Optional: You can manipulate clonedElement here
+            // e.g., remove columns with data-ignoredownload="true"
+            clonedElement.querySelectorAll('th[data-ignoredownload="true"], td[data-ignoredownload="true"]').forEach(el => el.remove());
+
+            // Create a container div to hold the title and cloned table
+            const container = document.createElement('div');
+            container.style.padding = '10px';
+            container.style.fontFamily = 'Arial, sans-serif';
+
+            // Add title
+            const titleEl = document.createElement('h2');
+            titleEl.innerText = pageTitle;
+            titleEl.style.textAlign = 'center';
+            titleEl.style.marginBottom = '20px';
+            container.appendChild(titleEl);
+
+            // Append cloned table
+            container.appendChild(clonedElement);
+
+            html2pdf()
+                .set({
+                    margin: 0.5,
+                    filename: `${pageTitle.replace(/\s+/g, '_')}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 3, logging: false, scrollY: -window.scrollY },
+                    jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' },
+                    pagebreak: { mode: ['css', 'legacy'] } // handles page breaks for large tables
+                })
+                .from(container)
+                .save()
+                .catch(err => console.error('Error generating PDF:', err));
+        }
+
+
+        function addNewExpense() {
+            window.location.href = "/main.html?type=html&webresourceid=6e385503-1d0f-4f59-8f61-a946aeec13be";
+        }
+
+
+        function onLoadRender() {
+            $('#startDate').val(getDefaultValue('currentMonthStartDate'));
+            $('#endDate').val(getDefaultValue('currentMonthEndDate'));
+            fetchReport();
+        }
+
+
+        $(document).ready(async () => {
+            onLoadRender();
+        });
+
+
+    </script>
+

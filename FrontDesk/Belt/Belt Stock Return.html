@@ -1,0 +1,225 @@
+<div class="container">
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Belt <span class="text-danger">*</span></label>
+            <select class="form-control" id="phystiothreapyStock" onchange="loadVastuBillItems()">
+            </select>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Current Stock <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" value="" id="txtCurrentStock" readonly disabled>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Quantity<span class="text-danger">*</span></label>
+            <input type="text" class="form-control" value="" id="txtQuantity">
+        </div>
+
+        <div class="col-md-6 mb-3">
+            <label class="form-label">Return Date <span class="text-danger">*</span></label>
+            <input type="date" class="form-control" value="" id="txtBillDate">
+        </div>
+    </div>
+
+    <div class="row mb-12">
+        <div class="col-12 d-flex justify-content-end">
+            <button class="btn btn-primary mx-2" onclick="submitBeltStockIn()">Add Belt Stock In</button>
+            <button class="btn btn-secondary mx-2" onclick="viewReport()">View Report</button>
+        </div>
+    </div>
+
+    <div class="mt-4">
+        <div id="searchAndActionsContainer"></div>
+
+        <table class="table table-bordered" id="tableBody">
+            <thead>
+                <tr id="headingrow">
+                    <th>Belt</th>
+                    <th>Quantity</th>
+                    <th>Bill Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Data will be dynamically added here -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+
+    var vastubills = [];
+
+    async function loadDataonLoad() {
+        $('#txtBillDate').val(getDefaultValue('currentDate'));
+        $('#txtExpiryDate').val(getDefaultValue('currentDate'));
+
+        createSearchAndActions('searchAndActionsContainer');
+
+        vastubills = await DBHandler.fetchEntityRecords(
+            'frontdeskdepartment',
+            '*',
+            'createdon',
+            'desc',
+            ''
+        );
+
+        vastubills = vastubills.filter(p => (p.category || "").toLowerCase() === "physiotherapy belt");
+
+        vastubills.forEach(x => { x.DisplayName = `${x.name} -- ${x.itemstock}`; });
+
+        vastubills.sort((a, b) => a.DisplayName.localeCompare(b.DisplayName));
+
+        loadEntityInControl($('#phystiothreapyStock'), vastubills, "name", "id");
+
+        const vastubillid = getQueryStringParam('stockid');
+        if (vastubillid) {
+            $('#phystiothreapyStock').val(vastubillid).trigger('change');
+        }
+    }
+
+
+    async function submitBeltStockIn() {
+        let stockId = $("#phystiothreapyStock").val();
+        let quantity = $("#txtQuantity").val();
+        let billDate = $("#txtBillDate").val();
+        let stockitemname = $("#phystiothreapyStock option:selected").text();
+
+        if (!stockId || !quantity || !billDate) {
+            alert("Please fill all fields!");
+            return;
+        }
+
+        if (quantity <= 0) {
+            alert("Please enter valid quantity!");
+        }
+
+
+        quantity = parseFloat(quantity);
+
+        let stockData = {
+            stockitemid: stockId,
+            stockitemname: stockitemname,
+            itemstock: -1 * quantity,
+            purchasedate: billDate,
+        };
+
+        try {
+            await DBHandler.submitRecordData("frontdeskstockitemin", stockData);
+            let stockItem = vastubills.filter(p => p.id == stockId);
+            let existingStock = stockItem.length > 0 ? (parseFloat(stockItem[0].itemstock) || 0) : 0;
+            let updatedStock = existingStock - quantity;
+
+            $("#txtQuantity").val("");
+            $('#txtCurrentStock').val("");
+            $("#phystiothreapyStock").val("").trigger('change');
+
+            if (stockItem.length > 0) {
+
+                const updateData = { itemstock: updatedStock };
+
+                //    await DBHandler.submitRecordData("frontdeskdepartment", updateData, stockItem[0].id, false)
+                DBHandler.fetchEntityRecords("frontdeskdepartment", "*", "createdon", "desc", "").then(response => {
+                    vastubills = response;
+                });;
+            }
+
+            showSuccessMessage("Belt stock-in saved successfully!");
+        } catch (error) {
+            console.error("Error saving stock-in:", error);
+            alert("Something went wrong while saving stock-in.");
+        }
+    }
+
+
+
+
+    async function refreshGrid() {
+        loadVastuBillItems();
+    }
+
+
+    async function loadVastuBillItems() {
+        let stockId = $("#phystiothreapyStock").val();
+        let tableBody = $("#tableBody tbody");
+        tableBody.empty();
+
+        if (!stockId) {
+            return;
+        }
+        let selectedStock = vastubills.find(p => p.id === stockId);
+        if (stockId) {
+            const [purchaseData, saleData] = await Promise.all([
+
+                DBHandler.fetchEntityRecords(
+                    "frontdeskstockitemin",
+                    "stockitemid,SUM(itemstock) as totalpurchase",
+                    "stockitemid",
+                    "desc",
+                    `stockitemid = '${stockId}' group by stockitemid`
+                ),
+
+                DBHandler.fetchEntityRecords(
+                    "frontdeskstockitemhistory",
+                    "stockitemid,count(1) as totalsale",
+                    "stockitemid",
+                    "desc",
+                    `stockitemid = '${stockId}' group by stockitemid`
+                )
+
+            ]);
+
+            const totalPurchase = parseFloat(purchaseData?.[0]?.totalpurchase) || 0;
+            const totalSale = parseFloat(saleData?.[0]?.totalsale) || 0;
+
+            const currentStock = totalPurchase - totalSale;
+
+            $('#txtCurrentStock').val(currentStock);
+        }
+        else {
+            $('#txtCurrentStock').val('');
+        }
+
+        tableBody.append('<tr><td colspan="8" class="text-center">Loading...</td></tr>');
+
+        const filterCondition = `stockitemid = '${stockId}'`;
+        const stockItems = await DBHandler.fetchEntityRecords(
+            "frontdeskstockitemin",
+            "*",
+            "createdon",
+            "desc",
+            filterCondition
+        );
+
+        tableBody.empty();
+        let total = 0;
+
+        stockItems.forEach(item => {
+            let amount = parseFloat(item.amount) || (parseFloat(item.itemstock) * parseFloat(item.price));
+            total += amount;
+
+            tableBody.append(`
+                                  <tr>
+                                      <td>${item.stockitemname || ""}</td>
+                                      <td>${item.itemstock || 0}</td>
+                                      <td>${item.purchasedate ? formatDateInGrid(item.purchasedate) : ""}</td>
+                                  </tr>
+                              `);
+        });
+
+        $("#divTotalAmount").text(`Total Amount: ${total.toFixed(2)}`);
+    }
+
+    function viewReport() {
+        window.location.href = "/main.html?type=html&webresourceid=ec417c63-7f75-4a71-9265-ed249bb150bd";
+    }
+
+
+    async function deleteVastuBillDepositAmount(id) {
+        deleteRecord("vastubilldepositamount", id, loadVastuBillItems);
+    }
+
+    $(document).ready(async () => {
+        loadDataonLoad();
+    });
+
+</script>

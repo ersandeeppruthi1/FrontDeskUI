@@ -1,0 +1,71 @@
+<div class="container" style="padding-left:0px;padding-right:0px;">
+    <div class="form" style="padding-left:20px;padding-right:20px;">
+        <div class="mb-3">
+            <label for="systemKey" class="form-label"><b>Add System Key:</b></label>
+            <input type="text" id="systemKey" class="form-control" />
+        </div>
+
+        <button class="btn btn-primary" id="addToSummary" onclick="addToSummaryClick()">Add</button>
+
+        <!-- Hashed key container, hidden by default -->
+        <div id="hashedKeyContainer" class="mb-3 mt-3" style="display: none;">
+            <label class="form-label"><b>Hashed Key:</b></label>
+            <div id="lblHashedKey" class="form-control" style="background-color:#e9ecef;"></div>
+            <button class="btn btn-primary mt-2" id="copyToClipBoard" onclick="copyToClipBoard()">Copy to Clipboard</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function addToSummaryClick() {
+        try {
+            const systemKeyVal = $('#systemKey').val();
+            if (!systemKeyVal) {
+                alert("Please enter a valid system key.");
+                return;
+            }
+
+            const billDetailData = {
+                systemkey: systemKeyVal
+            };
+
+            const responseId = await DBHandler.submitRecordData("dhwanilicensecheck", billDetailData, null, true);
+
+            const fetchedData = await DBHandler.fetchEntityRecord(
+                "dhwanilicensecheck",
+                "hashedkey",
+                `id='${responseId}'`,
+                true
+            );
+
+            if (fetchedData && fetchedData.length > 0) {
+                const record = fetchedData[0];
+                $('#lblHashedKey').text(record.hashedkey);
+                $('#hashedKeyContainer').show(); // Show container
+            } else {
+                $('#lblHashedKey').text("No hashed key returned.");
+                $('#hashedKeyContainer').show(); // Show even if there's an error message
+            }
+        } catch (error) {
+            console.error(error);
+            alert("An error occurred while processing your request. Please try again.");
+        }
+    }
+
+    function copyToClipBoard() {
+        const text = $('#lblHashedKey').text();
+        if (!text) {
+            alert("Nothing to copy!");
+            return;
+        }
+
+        navigator.clipboard.writeText(text)
+            .then(() => {
+                alert("Copied to clipboard!");
+            })
+            .catch(err => {
+                console.error('Failed to copy: ', err);
+                alert("Failed to copy.");
+            });
+    }
+</script>

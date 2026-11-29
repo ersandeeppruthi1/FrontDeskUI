@@ -1,0 +1,845 @@
+<div class="container2">
+
+        <div id="webResourceGrid"></div>
+
+    </div>
+
+    <div id="zipLoader" style="display:none;">
+        <div class="zip-loader-box">
+            <div class="spinner-border text-primary" role="status"></div>
+            <div id="zipLoaderText" class="mt-2">Preparing...</div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal fade" id="webResourceModal" tabindex="-1">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Add Web Resource</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <form id="webResourceForm">
+
+                        <div class="row g-3">
+
+                            <div class="col-md-6">
+                                <label>Name <span class="text-danger">*</span></label>
+                                <input type="text" id="wr_name" class="form-control">
+                            </div>
+
+                            <div class="col-md-6">
+                                <label>Title</label>
+                                <input type="text" id="wr_title" class="form-control">
+                            </div>
+
+                            <div class="col-md-6">
+                                <label>Page Title</label>
+                                <input type="text" id="wr_pagetitle" class="form-control">
+                            </div>
+
+                            <div class="col-md-6">
+                                <label>Resource Type</label>
+                                <select id="wr_resourcetype" class="form-control">
+                                    <option value="">Select Type</option>
+                                    <option value="2">HTML</option>
+                                    <option value="1">JavaScript</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label>Lookup Entity</label>
+                                <input type="text" id="wr_lookupentityid" class="form-control">
+                            </div>
+
+                            <div class="col-md-6">
+                                <label>Business Unit</label>
+                                <input type="text" id="wr_businessunitid" class="form-control" datatype="dropdown" dbcolumnname="businessunitid">
+                            </div>
+
+                            <div class="col-md-6">
+                                <label>Icon</label>
+                                <input type="text" id="wr_icon" class="form-control" dbcolumnname="icon">
+                            </div>
+
+                            <div class="col-md-12">
+                                <label>Resource Text</label>
+                                <textarea id="wr_resourcetext" class="form-control" rows="12" style="font-family: monospace;" onblur="handleResourceTextBlur()" onpaste="handleResourceTextPaste()"></textarea>
+                            </div>
+                        </div>
+
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-primary" onclick="saveWebResource()">Save</button>
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+    <script>
+
+        let grid;
+        let editingId = null;
+        let entitiesData = [];
+        let businessunitData = [];
+        let lookupEntityDropdown;
+        let businessunitDropdown;
+
+        var columns = [
+            { type: 'checkbox', width: 50 },
+            { field: 'srno', headerText: 'S.No', width: 80, textAlign: 'Right' },
+            { field: 'name', headerText: 'Name', width: 180 },
+            { field: 'title', headerText: 'Title', width: 180 },
+            { field: 'pagetitle', headerText: 'Page Title', width: 180 },
+            { field: 'resourcetype', headerText: 'Type', width: 120 },
+            { field: 'isactive', headerText: 'Active', width: 100 },
+            {
+                field: 'createdon', headerText: 'Created On', type: 'date',
+                format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' }, width: 160, visible: false
+            },
+            {
+                field: 'modifiedon', headerText: 'Modified On', type: 'date',
+                format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' }, width: 160
+            },
+            { field: 'id', visible: false }
+        ];
+
+        // ---------- INIT GRID ----------
+        function initGrid() {
+
+            ej.grids.Grid.Inject(
+                ej.grids.Page,
+                ej.grids.Sort,
+                ej.grids.Filter,
+                ej.grids.Toolbar,
+                ej.grids.ColumnChooser,
+                ej.grids.ExcelExport,
+                ej.grids.PdfExport
+            );
+
+            grid = new ej.grids.Grid({
+
+                dataSource: [],
+                allowPaging: true,
+                allowSorting: true,
+                allowFiltering: true,
+                filterSettings: { type: 'Excel' },
+                sortSettings: { columns: [{ field: 'modifiedon', direction: 'Descending' }] },
+
+                showColumnChooser: true,
+                allowExcelExport: true,
+                allowPdfExport: true,
+
+                pageSettings: { pageSize: 10 },
+
+                toolbar: [
+                    'ColumnChooser',
+                    'Search',
+                    {
+                        prefixIcon: 'e-icons e-excelexport',
+                        tooltipText: 'Export Excel',
+                        id: 'excelExport'
+                    },
+                    {
+                        prefixIcon: 'e-icons e-pdfexport',
+                        tooltipText: 'Export PDF',
+                        id: 'pdfExport'
+                    },
+                    {
+                        prefixIcon: 'e-icons e-refresh',
+                        tooltipText: 'Refresh Grid',
+                        id: 'refreshGrid'
+                    },
+                    {
+                        text: 'New',
+                        prefixIcon: 'e-icons e-plus',
+                        id: 'new'
+                    },
+                    {
+                        text: 'Edit',
+                        prefixIcon: 'e-icons e-edit',
+                        id: 'edit'
+                    },
+                    {
+                        text: 'Delete',
+                        prefixIcon: 'e-icons e-delete',
+                        id: 'delete'
+                    },
+                    {
+                        text: 'Preview',
+                        prefixIcon: 'e-icons e-preview',
+                        id: 'preview'
+                    },
+                    {
+                        text: 'Copy HTML',
+                        prefixIcon: 'e-icons e-copy',
+                        id: 'copyFullHtml'
+                    },
+                    {
+                        text: 'Download Zip',
+                        prefixIcon: 'e-icons e-download',
+                        id: 'downloadZip'
+                    }
+                ],
+
+                columns: columns,
+
+                toolbarClick: function (args) {
+
+                    // Excel Export
+                    if (args.item.id === 'excelExport') {
+                        grid.excelExport({
+                            fileName: `WebResource_${formatDate(new Date())}.xlsx`,
+                            exportType: 'AllPages'
+                        });
+                    }
+
+                    // PDF Export
+                    if (args.item.id === 'pdfExport') {
+                        grid.pdfExport({
+                            fileName: `WebResource_${formatDate(new Date())}.pdf`,
+                            exportType: 'CurrentPage',
+                            pageOrientation: 'Landscape',
+                            pageSize: 'A4'
+                        });
+                    }
+
+                    // Refresh
+                    if (args.item.id === 'refreshGrid') {
+                        loadWebResources();
+                    }
+
+                    // New
+                    if (args.item.id === 'new') {
+                        clearForm();
+                        editingId = null;
+
+                        // Destroy if already exists
+                        if (lookupEntityDropdown) lookupEntityDropdown.destroy();
+                        if (businessunitDropdown) businessunitDropdown.destroy();
+
+                        const modal = new bootstrap.Modal(webResourceModal, {
+                            focus: false,
+                            keyboard: true
+                        });
+                        modal.show();
+
+                        ej.base.enableRipple(true);
+
+                        // Initialize dropdown after modal is shown
+                        lookupEntityDropdown = new ej.dropdowns.DropDownList({
+                            dataSource: entitiesData,
+                            fields: { text: 'name', value: 'id' },
+                            placeholder: 'Select Lookup Entity',
+                            allowFiltering: true,
+                            filterBarPlaceholder: 'Search entities...',
+                            ignoreCase: true,
+                            filterType: 'Contains',
+                            popupHeight: '250px'
+                        });
+                        lookupEntityDropdown.appendTo('#wr_lookupentityid');
+
+                        businessunitDropdown = new ej.dropdowns.DropDownList({
+                            dataSource: businessunitData,
+                            fields: { text: 'name', value: 'id' },
+                            placeholder: 'Select Business Unit',
+                            allowFiltering: true,
+                            filterBarPlaceholder: 'Search business units...',
+                            ignoreCase: true,
+                            filterType: 'Contains',
+                            popupHeight: '250px'
+                        });
+                        businessunitDropdown.appendTo('#wr_businessunitid');
+
+                        document.querySelector('#webResourceModal .modal-title').innerText = "Add Web Resource";
+                    }
+
+                    // Edit
+                    if (args.item.id === 'edit') {
+                        editWebResource();
+                    }
+
+                    // Delete
+                    if (args.item.id === 'delete') {
+                        deleteWebResource();
+                    }
+
+                    if (args.item.id === 'preview') {
+                        const selected = grid.getSelectedRecords();
+                        if (selected.length !== 1) {
+                            return alert("Select one record to preview");
+                        }
+
+                        const r = selected[0];
+
+                        // Map resourcetype to lowercase string
+                        let typeStr = '';
+                        switch (r.resourcetype) {
+                            case 'HTML': typeStr = 'html'; break;
+                            case 'JavaScript': typeStr = 'javascript'; break;
+                            case 'CSS': typeStr = 'css'; break;
+                            case 'JSON': typeStr = 'json'; break;
+                            default: typeStr = 'html';
+                        }
+
+                        const url = apiURL + `main.html?type=${typeStr}&webresourceid=${r.id}`;
+                        window.open(url, '_blank'); // open in new tab
+                    }
+
+                    if (args.item.id === 'copyFullHtml') {
+                        copyWebResourceFullHtml();
+                    }
+
+                    if (args.item.id === 'downloadZip') {
+                        downloadWebResourcesZip();
+                    }
+                }
+            });
+
+            grid.appendTo('#webResourceGrid');
+        }
+
+
+        // ---------- LOAD DATA ----------
+        async function loadWebResources() {
+
+            const data = await DBHandler.fetchEntityRecords(
+                'webresource',
+                'id,name,title,pagetitle,resourcetype,isactive,createdon,modifiedon',
+                'modifiedon',
+                'desc',
+                '',
+                true,
+                0,
+                ''
+            );
+
+            let sr = 1;
+
+            grid.dataSource = (data || []).map(r => ({
+                ...r,
+                srno: sr++,
+                isactive: r.isactive == 1 ? "Yes" : "No",
+                resourcetype: formatResourceType(r.resourcetype)
+            }));
+
+            grid.refresh();
+        }
+
+
+        // ---------- FORMAT RESOURCE TYPE ----------
+        function formatResourceType(type) {
+
+            switch (type) {
+                case 1: return "JavaScript";
+                case 2: return "HTML";
+                case 3: return "CSS";
+                case 4: return "JSON";
+                default: return "";
+            }
+        }
+
+
+        // ---------- MODAL ----------
+        function clearForm() {
+            document.getElementById('webResourceForm').reset();
+            document.getElementById('wr_resourcetext').value = '';
+            document.getElementById('wr_icon').value = '';
+            if (lookupEntityDropdown) {
+                lookupEntityDropdown.value = null;
+            }
+            if (businessunitDropdown) {
+                businessunitDropdown.value = null;
+            }
+        }
+
+        async function loadEntitiesData() {
+            entitiesData = await DBHandler.fetchEntityRecords(
+                'entities',
+                'id,name',
+                'name',
+                'asc'
+            ) || [];
+        }
+
+        async function loadBusinessunitData() {
+            businessunitData = await DBHandler.fetchEntityRecords(
+                'businessunit',
+                'id,name',
+                'name',
+                'asc'
+            ) || [];
+        }
+
+
+        // ---------- EDIT ----------
+        async function editWebResource() {
+            const selected = grid.getSelectedRecords();
+            if (selected.length !== 1) {
+                return alert("Select one record to edit");
+            }
+
+            const r = selected[0];
+            editingId = r.id;
+
+            // Destroy if already exists
+            if (lookupEntityDropdown) lookupEntityDropdown.destroy();
+            if (businessunitDropdown) businessunitDropdown.destroy();
+
+            // 1️⃣ Open modal immediately with basic info
+            const modal = new bootstrap.Modal(webResourceModal, {
+                focus: false,
+                keyboard: true
+            });
+            modal.show();
+
+            ej.base.enableRipple(true);
+
+            // Initialize dropdown after modal is shown
+            lookupEntityDropdown = new ej.dropdowns.DropDownList({
+                dataSource: entitiesData,
+                fields: { text: 'name', value: 'id' },
+                placeholder: 'Select Lookup Entity',
+                allowFiltering: true,
+                filterBarPlaceholder: 'Search entities...',
+                ignoreCase: true,
+                filterType: 'Contains',
+                popupHeight: '250px',
+                value: r.entityid || null
+            });
+            lookupEntityDropdown.appendTo('#wr_lookupentityid');
+
+            businessunitDropdown = new ej.dropdowns.DropDownList({
+                dataSource: businessunitData,
+                fields: { text: 'name', value: 'id' },
+                placeholder: 'Select Business Unit',
+                allowFiltering: true,
+                filterBarPlaceholder: 'Search business units...',
+                ignoreCase: true,
+                filterType: 'Contains',
+                popupHeight: '250px',
+                value: r.businessunitid || null
+            });
+            businessunitDropdown.appendTo('#wr_businessunitid');
+
+            document.getElementById('wr_name').value = r.name;
+            document.getElementById('wr_title').value = r.title;
+            document.getElementById('wr_pagetitle').value = r.pagetitle;
+            let typeValue = '';
+            switch (r.resourcetype) {
+                case "HTML": typeValue = "2"; break;
+                case "JavaScript": typeValue = "1"; break;
+                default: typeValue = "";
+            }
+            document.getElementById('wr_resourcetype').value = typeValue;
+            document.getElementById('wr_resourcetext').value = 'Loading...'; // placeholder while fetching
+            document.querySelector('#webResourceModal .modal-title').innerText = "Edit Web Resource";
+
+            try {
+                // 2️⃣ Fetch full record including resourcetext
+                const fullRecord = await DBHandler.fetchEntityRecords(
+                    'webresource',
+                    '*',
+                    'id',
+                    'desc',
+                    `id='${editingId}'`,
+                    false,
+                    1
+                );
+
+                if (!fullRecord || !fullRecord.length) {
+                    document.getElementById('wr_resourcetext').value = '';
+                    return alert("Unable to load full record.");
+                }
+
+                const data = fullRecord[0];
+
+                // 3️⃣ Update textarea with resourcetext and icon
+                document.getElementById('wr_resourcetext').value = data.resourcetext || '';
+                document.getElementById('wr_icon').value = data.icon || '';
+                if (lookupEntityDropdown) {
+                    lookupEntityDropdown.value = data.entityid || null;
+                }
+                if (businessunitDropdown) {
+                    businessunitDropdown.value = data.businessunitid || null;
+                }
+
+            } catch (err) {
+                console.error(err);
+                document.getElementById('wr_resourcetext').value = '';
+                alert("Error fetching resource text.");
+            }
+        }
+
+        // ---------- HANDLE RESOURCE TEXT BLUR ----------
+        function handleResourceTextBlur() {
+            let resourceText = document.getElementById('wr_resourcetext').value;
+            resourceText = extractBodyContent(resourceText);
+            document.getElementById('wr_resourcetext').value = resourceText;
+        }
+
+        function handleResourceTextPaste() {
+            // Let paste complete, then normalize full HTML to body inner content.
+            setTimeout(() => {
+                const txt = document.getElementById('wr_resourcetext').value;
+                document.getElementById('wr_resourcetext').value = extractBodyContent(txt);
+            }, 0);
+        }
+
+        // ---------- EXTRACT BODY CONTENT ----------
+        function extractBodyContent(htmlText) {
+            const resourceType = document.getElementById('wr_resourcetype').value;
+
+            // Only apply to HTML resources (type = 2)
+            if (resourceType !== '2') {
+                return htmlText;
+            }
+
+            const text = String(htmlText || '');
+
+            try {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(text, 'text/html');
+                const hasFullHtml = /<html[\s>]|<head[\s>]|<body[\s>]|<!doctype/i.test(text);
+                if (hasFullHtml && doc && doc.body) {
+                    return (doc.body.innerHTML || '').trim();
+                }
+            } catch (e) {
+                console.warn('HTML parse failed; using regex fallback', e);
+            }
+
+            // Check if it contains <body> tag
+            const bodyStartRegex = /<body[^>]*>/i;
+            const bodyEndRegex = /<\/body>/i;
+
+            const bodyStartMatch = text.match(bodyStartRegex);
+            const bodyEndMatch = text.match(bodyEndRegex);
+
+            if (bodyStartMatch && bodyEndMatch) {
+                const startIndex = text.indexOf(bodyStartMatch[0]) + bodyStartMatch[0].length;
+                const endIndex = text.indexOf(bodyEndMatch[0]);
+                return text.substring(startIndex, endIndex).trim();
+            }
+
+            // If no body tags found, return as is
+            return text;
+        }
+
+        function extractBodyInnerHtml(htmlText) {
+            const text = String(htmlText || '');
+
+            try {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(text, 'text/html');
+                const hasFullHtml = /<html[\s>]|<head[\s>]|<body[\s>]|<!doctype/i.test(text);
+                if (hasFullHtml && doc && doc.body) {
+                    return (doc.body.innerHTML || '').trim();
+                }
+            } catch (e) {
+                console.warn('HTML parse failed; using regex fallback', e);
+            }
+
+            const bodyStartRegex = /<body[^>]*>/i;
+            const bodyEndRegex = /<\/body>/i;
+            const bodyStartMatch = text.match(bodyStartRegex);
+            const bodyEndMatch = text.match(bodyEndRegex);
+
+            if (bodyStartMatch && bodyEndMatch) {
+                const startIndex = text.indexOf(bodyStartMatch[0]) + bodyStartMatch[0].length;
+                const endIndex = text.indexOf(bodyEndMatch[0]);
+                return text.substring(startIndex, endIndex).trim();
+            }
+
+            return text;
+        }
+
+        function extractHeadMarkup(headText) {
+            const text = String(headText || '').trim();
+            if (!text) return '<head></head>';
+
+            const headStart = text.match(/<head[^>]*>/i);
+            const headEnd = text.match(/<\/head>/i);
+
+            if (headStart && headEnd) {
+                const start = text.indexOf(headStart[0]);
+                const end = text.indexOf(headEnd[0]) + headEnd[0].length;
+                return text.substring(start, end).trim();
+            }
+
+            return '<head>\n' + text + '\n</head>';
+        }
+
+        async function copyTextToClipboard(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(text);
+                return;
+            }
+
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (!ok) {
+                throw new Error('Clipboard copy failed');
+            }
+        }
+
+        async function copyWebResourceFullHtml() {
+            const selected = grid.getSelectedRecords();
+            if (selected.length !== 1) {
+                return alert('Select one record to copy HTML');
+            }
+
+            const selectedRecord = selected[0];
+
+            try {
+                const [resourceData, masterHeadData] = await Promise.all([
+                    DBHandler.fetchEntityRecords(
+                        'webresource',
+                        'id,name,resourcetext',
+                        'name',
+                        'asc',
+                        `id='${selectedRecord.id}'`,
+                        false,
+                        1
+                    ),
+                    DBHandler.fetchEntityRecords(
+                        'webresource',
+                        'id,name,resourcetext',
+                        'name',
+                        'asc',
+                        `name='MasterHead'`,
+                        false,
+                        1
+                    )
+                ]);
+
+                if (!resourceData || !resourceData.length) {
+                    return alert('Selected web resource not found');
+                }
+
+                if (!masterHeadData || !masterHeadData.length) {
+                    return alert('Web resource "MasterHead" not found');
+                }
+
+                const bodyHtml = extractBodyInnerHtml(resourceData[0].resourcetext || '');
+                const headMarkup = extractHeadMarkup(masterHeadData[0].resourcetext || '');
+
+                let fullHtml = `
+<!DOCTYPE html>
+<html lang="en">
+${headMarkup}
+<body>
+${bodyHtml}
+`;
+                fullHtml = fullHtml + decodeHtml("&lt;/body&gt;");
+                fullHtml = fullHtml + decodeHtml("&lt;/html&gt;");
+
+                await copyTextToClipboard(fullHtml);
+                alert('Full HTML copied to clipboard');
+            } catch (err) {
+                console.error('Copy full HTML failed', err);
+                alert('Failed to copy HTML: ' + (err.message || err));
+            }
+        }
+
+       function decodeHtml(encodedHtml) {
+    if (!encodedHtml) return "";
+
+    return encodedHtml
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&amp;/g, "&");
+}
+
+        // ---------- DOWNLOAD ZIP ----------
+        function loadJSZip() {
+            if (window.JSZip) return Promise.resolve();
+            return new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+                s.onload = resolve;
+                s.onerror = () => reject(new Error('Failed to load JSZip'));
+                document.head.appendChild(s);
+            });
+        }
+
+        async function downloadWebResourcesZip() {
+            let selected = grid.getSelectedRecords();
+            if (!selected.length) {
+                selected = grid.dataSource || [];
+                if (!selected.length) return alert('No records to download');
+            }
+
+            const extMap = { HTML: '.html', JavaScript: '.js', CSS: '.css', JSON: '.json' };
+            const loader = document.getElementById('zipLoader');
+            const loaderText = document.getElementById('zipLoaderText');
+
+            try {
+                loaderText.textContent = 'Preparing...';
+                loader.style.display = 'flex';
+                await loadJSZip();
+
+                let done = 0;
+                const results = await Promise.all(selected.map(async r => {
+                    const res = await DBHandler.fetchEntityRecords(
+                        'webresource',
+                        'id,name,resourcetext',
+                        'name',
+                        'asc',
+                        `id='${r.id}'`,
+                        false,
+                        1
+                    );
+                    loaderText.textContent = `Fetching ${++done} of ${selected.length}...`;
+                    return res;
+                }));
+
+                const zip = new JSZip();
+                const used = {};
+
+                results.forEach((res, i) => {
+                    const rec = res && res[0];
+                    if (!rec) return;
+
+                    const ext = extMap[selected[i].resourcetype] || '.txt';
+                    // "Master >> Web Resources" => folder "Master", file "Web Resources"
+                    const parts = String(rec.name || 'webresource').split('>>')
+                        .map(p => p.replace(/[\\/:*?"<>|]/g, '_').trim())
+                        .filter(Boolean);
+                    let base = parts.pop() || 'webresource';
+                    const folder = parts.join('/');
+                    if (base.toLowerCase().endsWith(ext)) base = base.slice(0, -ext.length);
+
+                    let fileName = (folder ? folder + '/' : '') + base + ext;
+                    const key = fileName.toLowerCase();
+                    if (used[key]) {
+                        fileName = `${folder ? folder + '/' : ''}${base}_${used[key]++}${ext}`;
+                    } else {
+                        used[key] = 1;
+                    }
+
+                    zip.file(fileName, rec.resourcetext || '');
+                });
+
+                const blob = await zip.generateAsync({ type: 'blob' }, m => {
+                    loaderText.textContent = `Zipping ${Math.round(m.percent)}%...`;
+                });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `WebResources_${formatDate(new Date())}.zip`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a); // Clean up the anchor element after clicking
+                // document.body.removeChild(a); // Already removed above
+                URL.revokeObjectURL(a.href);
+            } catch (err) {
+                console.error('Download zip failed', err);
+                alert('Failed to download zip: ' + (err.message || err));
+            } finally {
+                loader.style.display = 'none';
+            }
+        }
+
+        // ---------- SAVE ----------
+        async function saveWebResource() {
+
+            const name = document.getElementById('wr_name').value.trim();
+            if (!name) return alert("Name is required");
+
+            let resourceText = document.getElementById('wr_resourcetext').value;
+            resourceText = extractBodyContent(resourceText);
+
+            await DBHandler.submitRecordData('webresource', {
+
+                name: name,
+                title: document.getElementById('wr_title').value,
+                pagetitle: document.getElementById('wr_pagetitle').value,
+                resourcetype: document.getElementById('wr_resourcetype').value || null,
+                resourcetext: resourceText,
+                entityid: lookupEntityDropdown ? (lookupEntityDropdown.value || null) : null,
+                businessunitid: businessunitDropdown ? (businessunitDropdown.value || null) : null,
+                icon: document.getElementById('wr_icon').value.trim() || null,
+
+            }, editingId, false);
+
+            bootstrap.Modal.getInstance(
+                document.getElementById('webResourceModal')
+            ).hide();
+
+            loadWebResources();
+        }
+
+
+        // ---------- DELETE ----------
+        async function deleteWebResource() {
+
+            const selected = grid.getSelectedRecords();
+            if (!selected.length) return alert("Select record(s) to delete");
+
+            if (!confirm("Delete selected records?")) return;
+
+            const ids = selected.map(r => r.id);
+
+            await deleteRecordData('webresource', ids, true, true);
+
+            loadWebResources();
+        }
+
+
+        // ---------- DATE FORMAT ----------
+        function formatDate(date) {
+
+            const d = new Date(date);
+            const day = String(d.getDate()).padStart(2, '0');
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const year = d.getFullYear();
+
+            return `${day}${month}${year}`;
+        }
+
+
+        // ---------- DOCUMENT READY ----------
+        $(document).ready(function () {
+            initGrid();
+            loadWebResources();
+            loadEntitiesData();
+            loadBusinessunitData();
+        });
+
+    </script>
+
+    <style>
+        #zipLoader {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .zip-loader-box {
+            background: #fff;
+            padding: 24px 32px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        #webResourceGrid_toolbarItems {
+            height: 10px !important;
+        }
+    </style>

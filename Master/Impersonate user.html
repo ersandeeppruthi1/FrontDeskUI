@@ -1,0 +1,123 @@
+<div class="container mt-5" style="max-width: 400px;">
+    <form id="impersonateForm" autocomplete="off">
+        
+        <div class="mb-3">
+            <label class="form-label">Select User</label>
+            <input type="text" id="userList" class="form-control" required />
+        </div>
+
+        <div class="d-grid">
+            <button type="button" id="impersonateButton" class="btn btn-primary">
+                Impersonate
+            </button>
+        </div>
+
+        <div id="error-message" class="alert alert-danger mt-3 d-none">
+            Failed to impersonate user. Please try again.
+        </div>
+
+    </form>
+</div>
+
+<script>
+
+    let userDropdown;
+
+    async function loadDataonLoad() {
+        try {
+
+            const users = await DBHandler.fetchEntityRecords(
+                'users',
+                'id,name,username',
+                'name',
+                'asc',
+                ''
+            ) || [];
+
+            // Format display text
+            const formattedUsers = users.map(u => ({
+                id: u.id,
+                display: `${u.name} (${u.username})`
+            }));
+
+            // Inject module
+            ej.base.enableRipple(true);
+
+            userDropdown = new ej.dropdowns.DropDownList({
+                dataSource: formattedUsers,
+                fields: { text: 'display', value: 'id' },
+                placeholder: '-- Select a User --',
+                popupHeight: '250px',
+                allowFiltering: true,
+                filterBarPlaceholder: 'Search user...',
+            });
+
+            userDropdown.appendTo('#userList');
+
+        } catch (error) {
+            console.error('Failed to initialize dropdown:', error);
+        }
+    }
+
+
+    async function showImpersonateForm() {
+
+        const impersonateButton = document.getElementById('impersonateButton');
+        const errorMessage = document.getElementById('error-message');
+
+        const userId = userDropdown.value;
+
+        if (!userId) {
+            alert("Please select a user.");
+            return;
+        }
+
+        impersonateButton.disabled = true;
+        errorMessage.style.display = 'none';
+
+        try {
+
+            const userDetails = await DBHandler.fetchEntityRecord(
+                'users',
+                'token,id,name,defaultpage',
+                `id='${userId}'`,
+                true
+            );
+
+            if (!userDetails || !userDetails[0]?.token) {
+                throw new Error('User details not found or invalid.');
+            }
+
+            const { token, id, name, defaultpage } = userDetails[0];
+
+            const cookieOptions = 'max-age=2592000; path=/; SameSite=None; Secure';
+
+            document.cookie = `AuthToken=${token}; ${cookieOptions}`;
+            document.cookie = `DataToken=${token}; ${cookieOptions}`;
+            document.cookie = `userid=${id}; ${cookieOptions}`;
+            document.cookie = `displayName=${name}; ${cookieOptions}`;
+
+            window.location.href = defaultpage;
+
+        } catch (error) {
+
+            errorMessage.textContent = `Error: ${error.message}`;
+            errorMessage.style.display = 'block';
+
+        } finally {
+            impersonateButton.disabled = false;
+        }
+    }
+
+
+$(document).ready(() => {
+    loadDataonLoad();
+
+    document.getElementById('impersonateButton')
+        .addEventListener('click', function (e) {
+            e.preventDefault();
+            showImpersonateForm();
+        });
+});
+
+</script>

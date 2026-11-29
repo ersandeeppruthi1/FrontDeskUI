@@ -1,0 +1,405 @@
+     <div class="container">
+
+        <div class="row g-3 align-items-end" translate="no">
+            <div class="col-md-2">
+                <label for="impactFilter" class="form-label">Impact Filter</label>
+                <select id="impactFilter" class="form-select">
+                    <option value="">Blank</option>
+                    <option value="Positive">Positive</option>
+                    <option value="Negative">Negative</option>
+                    <option value="Archive">Archive</option>
+                    <option value="All">All</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="aiImpactedFilter" class="form-label">Market Impacted</label>
+                <select id="aiImpactedFilter" class="form-select">
+                    <option value="all">All</option>
+                    <option value="yes" selected>Yes</option>
+                    <option value="no">No</option>
+                    <option value="blank">Blank</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="aiRiskFilter" class="form-label">AI Risk</label>
+                <select id="aiRiskFilter" class="form-select">
+                    <option value="all">All</option>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="blank">Blank</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="row g-3 align-items-end" translate="no">
+            <div class="col-md-3">
+                <label for="startDate" class="form-label">Start Date</label>
+                <input type="text" id="startDate" class="form-control datepicker" placeholder="Start Date">
+            </div>
+            <div class="col-md-3">
+                <label for="endDate" class="form-label">End Date</label>
+                <input type="text" id="endDate" class="form-control datepicker" placeholder="End Date">
+            </div>
+            <div class="col-md-4">
+                <label for="localSearch" class="form-label">Local Search</label>
+                <input type="text" id="localSearch" class="form-control" placeholder="Search title or URL">
+            </div>
+        </div>
+
+        <div class="row g-3 align-items-end" translate="no">
+            <div class="col-md-12">
+                <button class="btn btn-primary" onclick="fetchNews()">Search</button>
+            </div>
+
+        </div>
+
+        <div class="row mt-3" translate="no">
+            <div class="col-md-12 mb-2">
+                <div id="resultCount" class="fw-semibold">Result Summary: 0</div>
+            </div>
+            <div class="col-md-12">
+                <div id="topWordLabels" class="d-flex flex-wrap gap-2"></div>
+            </div>
+        </div>
+
+
+        <!-- Table -->
+        <div class="table-container">
+            <table class="table table-bordered table-striped mt-4" id="newsTable">
+                <thead>
+                    <tr translate="no">
+                        <th><input type="checkbox" id="selectAll" onclick="toggleAllCheckboxes()"></th>
+                        <th>Title</th>
+                        <th style="display:none">URL</th>
+                        <th>AI Risk</th>
+                        <th>Modified On</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Populated by JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let allNewsData = [];
+
+        function getSearchFilteredNews() {
+            const searchText = ($('#localSearch').val() || "").toLowerCase();
+
+            return allNewsData.filter(news =>
+                searchText === "" ||
+                (news.title || "").toLowerCase().includes(searchText) ||
+                (news.url || "").toLowerCase().includes(searchText) ||
+                (news.ai_event || "").toLowerCase().includes(searchText) ||
+                (news.ai_nifty || "").toLowerCase().includes(searchText) ||
+                (news.ai_risk || "").toLowerCase().includes(searchText)
+            );
+        }
+
+        function applyCurrentFilters() {
+            renderTable(getSearchFilteredNews());
+        }
+
+        function updateResultCount(count) {
+            document.title = `Result Summary + ${count}`;
+            $('#resultCount').text(`Result Summary: ${count}`);
+        }
+
+        function getTopWordsFromNews(newsList, limit = 5) {
+            const stopWords = new Set([
+                "the", "and", "for", "with", "from", "that", "this", "are", "was", "were", "has", "have",
+                "had", "will", "would", "could", "should", "into", "over", "after", "before", "under", "about",
+                "than", "then", "they", "them", "their", "you", "your", "our", "out", "not", "but", "who",
+                "what", "when", "where", "why", "how", "all", "new", "via", "says", "say"
+            ]);
+
+            const wordCounts = new Map();
+
+            newsList.forEach(news => {
+                const titleWords = String(news.title || "")
+                    .toLowerCase()
+                    .match(/[a-z0-9]+/g) || [];
+
+                titleWords.forEach(word => {
+                    if (word.length < 3 || stopWords.has(word)) return;
+                    wordCounts.set(word, (wordCounts.get(word) || 0) + 1);
+                });
+            });
+
+            return Array.from(wordCounts.entries())
+                .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+                .slice(0, limit)
+                .map(([word, count]) => ({ word, count }));
+        }
+
+        function renderTopWordLabels(newsList) {
+            const labelsContainer = document.getElementById("topWordLabels");
+            if (!labelsContainer) return;
+
+            labelsContainer.innerHTML = "";
+            const topWords = getTopWordsFromNews(newsList, 5);
+
+            if (!topWords.length) {
+                labelsContainer.style.display = "none";
+                return;
+            }
+
+            labelsContainer.style.display = "flex";
+
+            topWords.forEach((item, index) => {
+                const label = document.createElement("button");
+                label.type = "button";
+                label.className = "badge bg-info text-dark border-0";
+                label.style.cursor = "pointer";
+                label.textContent = `${index + 1}. ${item.word} (${item.count})`;
+                label.title = `Filter rows by ${item.word}`;
+                label.addEventListener("click", function () {
+                    applyTopWordFilter(item.word);
+                });
+                labelsContainer.appendChild(label);
+            });
+        }
+
+        function applyTopWordFilter(word) {
+            const localSearchInput = document.getElementById("localSearch");
+            if (!localSearchInput) return;
+
+            localSearchInput.value = word;
+            $('#localSearch').trigger("input");
+        }
+
+        // Fetch news records based on date filter
+        function fetchNews() {
+            const startDate = $('#startDate').val();
+            const endDate = $('#endDate').val();
+            const aiImpactedFilter = $('#aiImpactedFilter').val();
+
+            if (!startDate || !endDate) {
+                showSuccessMessage("Please select both start and end dates.");
+                return Promise.resolve();
+            }
+
+            let filter = `publicationdate >= '${startDate}' AND publicationdate <= '${endDate}'`;
+
+            if (aiImpactedFilter === "yes") {
+                filter += " AND ((ai_nifty_impacted = 'yes') OR (ai_banknifty_impacted = 'yes'))";
+            } else if (aiImpactedFilter === "no") {
+                filter += " AND (COALESCE(ai_nifty_impacted, '') <> 'yes' AND COALESCE(ai_banknifty_impacted, '') <> 'yes' AND (COALESCE(ai_nifty_impacted, '') <> '' OR COALESCE(ai_banknifty_impacted, '') <> ''))";
+            } else if (aiImpactedFilter === "blank") {
+                filter += " AND (COALESCE(ai_nifty_impacted, '') = '' AND COALESCE(ai_banknifty_impacted, '') = '')";
+            }
+
+            return DBHandler.fetchEntityRecord(
+                "news",
+                "id, title, url, type, impacttype, publicationdate, ai_event, ai_nifty, ai_nifty_impacted, ai_banknifty_impacted, ai_risk, createdon, modifiedon",
+                filter,
+                true
+            )
+                .then(records => {
+                    allNewsData = records.sort((a, b) => {
+                        const dateA = new Date(b.modifiedon || 0);
+                        const dateB = new Date(a.modifiedon || 0);
+                        return dateA - dateB;
+                    });
+
+                    applyCurrentFilters();
+                });
+        }
+
+
+        function renderTable(newsList) {
+            const tableBody = $('#newsTable tbody');
+            tableBody.empty();
+
+            const impactFilter = $('#impactFilter').val();
+            const aiImpactedFilter = $('#aiImpactedFilter').val();
+            const aiRiskFilter = $('#aiRiskFilter').val();
+
+            const normalize = value => (value || "").toString().trim().toLowerCase();
+            const getCombinedImpactStatus = news => {
+                const niftyImpacted = normalize(news.ai_nifty_impacted);
+                const bankNiftyImpacted = normalize(news.ai_banknifty_impacted);
+
+                if (niftyImpacted === "yes" || bankNiftyImpacted === "yes")
+                    return "yes";
+
+                if (niftyImpacted === "" && bankNiftyImpacted === "")
+                    return "blank";
+
+                return "no";
+            };
+
+            const filteredList = newsList.filter(news => {
+                if (impactFilter === "All") return true;
+                if (impactFilter === "") return !news.impacttype;
+                if (news.impacttype !== impactFilter) return false;
+
+                return true;
+            }).filter(news => {
+                const combinedImpactStatus = getCombinedImpactStatus(news);
+                const aiRisk = normalize(news.ai_risk);
+
+                if (aiImpactedFilter !== "all" && combinedImpactStatus !== aiImpactedFilter) return false;
+
+                if (aiRiskFilter !== "all" && aiRiskFilter !== "blank" && aiRisk !== aiRiskFilter) return false;
+                if (aiRiskFilter === "blank" && aiRisk !== "") return false;
+
+                return true;
+            });
+
+            renderTopWordLabels(filteredList);
+
+            updateResultCount(filteredList.length);
+
+            if (!filteredList.length) {
+                tableBody.append(`<tr><td colspan="6" class="text-center">No records found</td></tr>`);
+                return;
+            }
+
+            filteredList.forEach(news => {
+                const safeRisk = news.ai_risk || "";
+                const aiNiftySignal = normalize(news.ai_nifty);
+                const modifiedOnDate = news.modifiedon ? new Date(news.modifiedon).toLocaleString() : "";
+                let rowStyle = "";
+                if (aiNiftySignal === "bullish")
+                    rowStyle = ' style="background-color:#cfe8cf;"';
+                else if (aiNiftySignal === "bearish")
+                    rowStyle = ' style="background-color:#f0cfcf;"';
+
+                const row = `
+                                    <tr${rowStyle}>
+                                        <td><input type="checkbox" class="recordCheckbox" data-id="${news.id}"></td>
+                                        <td><a href="${news.url}" target="_blank">${news.title}</a></td>
+                                        <td style="display:none">${news.url}</td>
+                                        <td>${safeRisk}</td>
+                                        <td>${modifiedOnDate}</td>
+                                        <td translate="no">
+                                            <button class="btn btn-sm btn-success" title="Positive" onclick="updateImpact('${news.id}', 'Positive')">P</button>
+                                            <button class="btn btn-sm btn-danger" title="Negative" onclick="updateImpact('${news.id}', 'Negative')">N</button>
+                                            <button class="btn btn-sm btn-secondary" title="Archive" onclick="updateImpact('${news.id}', 'Archive')">A</button>
+                                        </td>
+                                    </tr>`;
+                tableBody.append(row);
+            });
+        }
+
+
+        // Update individual impact type
+        function updateImpact(id, impacttype) {
+            // ✅ Remove the specific row from the DOM
+            $(`.recordCheckbox[data-id="${id}"]`).closest('tr').remove();
+
+            // ✅ Update the visible count in the title
+            const remainingVisibleRows = $('#newsTable tbody tr').length;
+            updateResultCount(remainingVisibleRows);
+
+            // ✅ Delay DB update slightly to improve responsiveness
+            setTimeout(function () {
+                DBHandler.submitRecordData("news", { impacttype: impacttype }, id, false)
+                    .then(() => {
+                        const updated = allNewsData.find(x => x.id === id);
+                        if (updated) updated.impacttype = impacttype;
+                    })
+                    .catch(err => {
+                        console.error("Error updating impacttype:", err);
+                        showSuccessMessage("Failed to update impact.");
+                    });
+            }, 100);
+        }
+
+
+
+        // Toggle all checkboxes
+        function toggleAllCheckboxes() {
+            const isChecked = $('#selectAll').prop('checked');
+            $('.recordCheckbox').prop('checked', isChecked);
+        }
+
+        function onLoadRender() {
+            const today = new Date();
+
+            const startDate = new Date(today);
+            startDate.setDate(today.getDate() - 2); // 2 days before
+
+            const endDate = new Date(today);
+            endDate.setDate(today.getDate() + 1); // 1 day after
+
+            $("#startDate").val(startDate.toISOString().split('T')[0]);
+            $("#endDate").val(endDate.toISOString().split('T')[0]);
+
+            $(".datepicker").datepicker({ dateFormat: "yy-mm-dd" });
+
+            $('#impactFilter').on('change', function () {
+                applyCurrentFilters();
+            });
+
+            $('#aiImpactedFilter').on('change', function () {
+                fetchNews();
+            });
+
+            $('#aiRiskFilter').on('change', function () {
+                applyCurrentFilters();
+            });
+
+            fetchNews().then(() => {
+                setTimeout(syncNews, 100); // Initial update shortly after data is loaded
+            });
+
+            setInterval(syncNews, 300000); // Every 5 minutes
+        }
+        function syncNews() {
+            const today = new Date().toISOString().split("T")[0];
+            const yesterdaySyncKey = "yesterdaySyncDate";
+
+            // ✅ Check if Yesterday sync was already done today
+            const lastSync = localStorage.getItem(yesterdaySyncKey);
+            const shouldSyncYesterday = lastSync !== today;
+
+            // ✅ Sequentially call all updates regardless of success/failure
+            updateNewsFetcherRecord("5310dbc7-cf6e-4c5a-8cb7-33bcae9ccffa", "newsfetcher", "EconomicsTimesToday")
+                .finally(() => updateNewsFetcherRecord("29eeb1fb-82f9-4da7-9857-768a80cddb4b", "newsfetcher", "TimesOfIndia"))
+                .finally(() => {
+                    if (shouldSyncYesterday) {
+                        updateNewsFetcherRecord("7ff8f9ff-13af-4081-9b2f-ade612238602", "newsfetcher", "EconomicsTimesYesterday")
+                            .finally(() =>
+                                updateNewsFetcherRecord("6b05f68c-7772-4ffb-98dd-401ca9ae68f5", "newsfetcher", "TimesOfIndiaYesterday")
+                                    .finally(() => {
+                                        localStorage.setItem(yesterdaySyncKey, today);
+                                        //fetchNews();
+                                        console.log("✅ Yesterday records synced once today.");
+                                    })
+                            );
+                    }
+                    else {
+                        //fetchNews();
+                    }
+                });
+        }
+
+        function updateNewsFetcherRecord(recordId, entityName, name) {
+            const updateData = { name: name };
+
+            return DBHandler.submitRecordData(entityName, updateData, recordId, false)
+                .then(() => {
+                    console.log(`✅ ${name} updated successfully.`);
+                })
+                .catch(err => {
+                    console.error(`❌ Failed to update ${name}:`, err);
+                });
+        }
+
+
+        // Local search logic
+        $('#localSearch').on('input', function () {
+            applyCurrentFilters();
+        });
+
+         $(document).ready(() => onLoadRender());
+
+
+
+    </script>

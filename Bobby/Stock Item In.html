@@ -1,0 +1,279 @@
+<div class="container2 mt-4">
+    <div id="stockInItemGrid"></div>
+</div>
+
+<div class="modal fade" id="stockInItemModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title">Add Stock In Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+                <form id="stockInItemForm">
+                    <div class="row g-3">
+                        <div class="col-md-12">
+                            <label>Item <span class="text-danger">*</span></label>
+                            <input type="text" id="si_itemid" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label>Quantity</label>
+                            <input type="number" id="si_quantity" class="form-control" step="0.01" min="0" oninput="calcTotalPrice()" />
+                        </div>
+                        <div class="col-md-4">
+                            <label>Price</label>
+                            <input type="number" id="si_price" class="form-control" step="0.01" min="0" oninput="calcTotalPrice()" />
+                        </div>
+                        <div class="col-md-4">
+                            <label>Total Price</label>
+                            <input type="number" id="si_totalprice" class="form-control" step="0.01" readonly />
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="saveStockInItem()">Save</button>
+                <button class="btn btn-success" onclick="saveAndNewStockInItem()">Save & New</button>
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+    let stockInItemGrid;
+    let editingStockInItemId = null;
+    let itemDropdown;
+    let vastuItemsData = [];
+
+    async function initStockInItemGrid() {
+        ej.grids.Grid.Inject(
+            ej.grids.Page,
+            ej.grids.Sort,
+            ej.grids.Filter,
+            ej.grids.Toolbar,
+            ej.grids.ExcelExport,
+            ej.grids.PdfExport,
+            ej.grids.ColumnChooser
+        );
+
+        stockInItemGrid = new ej.grids.Grid({
+            dataSource: [],
+            allowPaging: true,
+            allowSorting: true,
+            allowFiltering: true,
+            filterSettings: { type: 'Excel' },
+            showColumnChooser: true,
+            allowExcelExport: true,
+            allowPdfExport: true,
+            pageSettings: { pageSize: 10 },
+            sortSettings: { columns: [{ field: 'modifiedon', direction: 'Descending' }] },
+
+            toolbar: [
+                'Search',
+                'ColumnChooser',
+                { prefixIcon: 'e-icons e-excelexport', tooltipText: 'Export Excel', id: 'excelExport' },
+                { prefixIcon: 'e-icons e-pdfexport', tooltipText: 'Export PDF', id: 'pdfExport' },
+                { prefixIcon: 'e-icons e-refresh', tooltipText: 'Refresh', id: 'refreshGrid' },
+                { text: 'New', prefixIcon: 'e-icons e-plus', id: 'newItem', disabled: true },
+                { text: 'Edit', prefixIcon: 'e-icons e-edit', id: 'editItem' },
+                { text: 'Delete', prefixIcon: 'e-icons e-delete', id: 'deleteItem' }
+            ],
+
+            columns: [
+                { type: 'checkbox', width: 50 },
+                { field: 'itemname', headerText: 'Item', width: 220 },
+                { field: 'quantity', headerText: 'Quantity', width: 130, textAlign: 'Right', format: 'N2' },
+                { field: 'price', headerText: 'Price', width: 130, textAlign: 'Right', format: 'N2' },
+                { field: 'totalprice', headerText: 'Total Price', width: 140, textAlign: 'Right', format: 'N2' },
+                {
+                    field: 'createdon', headerText: 'Created On', type: 'date',
+                    format: { type: 'date', format: 'dd/MMM/yyyy' }, width: 140, visible: false
+                },
+                {
+                    field: 'modifiedon', headerText: 'Modified On', type: 'date',
+                    format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' }, width: 160
+                },
+                { field: 'itemid', visible: false },
+                { field: 'id', visible: false }
+            ],
+
+            toolbarClick: async function (args) {
+
+                if (args.item.id === 'excelExport') {
+                    stockInItemGrid.excelExport({
+                        fileName: `StockInItems_${new Date().getTime()}.xlsx`,
+                        exportType: 'AllPages'
+                    });
+                }
+
+                if (args.item.id === 'pdfExport') {
+                    stockInItemGrid.pdfExport({
+                        fileName: `StockInItems_${new Date().getTime()}.pdf`,
+                        pageOrientation: 'Landscape'
+                    });
+                }
+
+                if (args.item.id === 'refreshGrid') {
+                    loadStockInItems();
+                }
+
+                if (args.item.id === 'newItem') {
+                    editingStockInItemId = null;
+                    document.getElementById('stockInItemForm').reset();
+                    openStockInItemModal("Add Stock In Item", null);
+                }
+
+                if (args.item.id === 'editItem') {
+                    editStockInItem();
+                }
+
+                if (args.item.id === 'deleteItem') {
+                    const selected = stockInItemGrid.getSelectedRecords();
+                    if (!selected.length) return alert("Select record(s)");
+
+                    if (!confirm(`Delete ${selected.length} item(s)?`)) return;
+
+                    const ids = selected.map(r => r.id);
+                    await deleteRecordData('stockinitem', ids, true, true);
+                    loadStockInItems();
+                }
+            }
+        });
+
+        stockInItemGrid.appendTo('#stockInItemGrid');
+
+        await loadStockInItems();
+        await loadVastuItemsData();
+        stockInItemGrid.enableToolbarItems(['newItem'], true);
+    }
+
+    async function loadVastuItemsData() {
+        vastuItemsData = await DBHandler.fetchEntityRecords(
+            'vastuitem',
+            'id,name,price',
+            'name',
+            'asc'
+        ) || [];
+    }
+
+    async function loadStockInItems() {
+        const joinCondition = "LEFT JOIN vastuitem ON vastuitem.id = stockinitem.itemid";
+
+        const data = await DBHandler.fetchEntityRecords(
+            'stockinitem',
+            'stockinitem.*, vastuitem.name as itemname',
+            'stockinitem.modifiedon',
+            'desc',
+            '',
+            true,
+            0,
+            joinCondition
+        );
+
+        stockInItemGrid.dataSource = data || [];
+    }
+
+    function openStockInItemModal(title, itemId) {
+        if (itemDropdown) itemDropdown.destroy();
+
+        document.querySelector('#stockInItemModal .modal-title').innerText = title;
+        new bootstrap.Modal(stockInItemModal, { focus: false }).show();
+
+        ej.base.enableRipple(true);
+
+        itemDropdown = new ej.dropdowns.DropDownList({
+            dataSource: vastuItemsData,
+            fields: { text: 'name', value: 'id' },
+            placeholder: 'Select Item',
+            allowFiltering: true,
+            filterBarPlaceholder: 'Search items...',
+            ignoreCase: true,
+            filterType: 'Contains',
+            popupHeight: '250px',
+            value: itemId,
+            change: function (e) {
+                // Prefill price from the selected item on user change only
+                if (e.isInteracted && e.itemData && e.itemData.price != null) {
+                    document.getElementById('si_price').value = e.itemData.price;
+                    calcTotalPrice();
+                }
+            }
+        });
+        itemDropdown.appendTo('#si_itemid');
+    }
+
+    function calcTotalPrice() {
+        const price = parseFloat(document.getElementById('si_price').value) || 0;
+        const qty = parseFloat(document.getElementById('si_quantity').value) || 0;
+        document.getElementById('si_totalprice').value = (price * qty).toFixed(2);
+    }
+
+    function editStockInItem() {
+        const selected = stockInItemGrid.getSelectedRecords();
+        if (selected.length !== 1) return alert("Select one record to edit");
+
+        const r = selected[0];
+        editingStockInItemId = r.id;
+
+        document.getElementById('si_price').value = r.price ?? '';
+        document.getElementById('si_quantity').value = r.quantity ?? '';
+        document.getElementById('si_totalprice').value = r.totalprice ?? '';
+
+        openStockInItemModal("Edit Stock In Item", r.itemid || null);
+    }
+
+    async function saveStockInItem(closeModal = true) {
+        if (!itemDropdown.value) return alert("Please select item");
+
+        calcTotalPrice();
+
+        const price = document.getElementById('si_price').value;
+        const quantity = document.getElementById('si_quantity').value;
+
+        await DBHandler.submitRecordData('stockinitem', {
+            itemid: itemDropdown.value,
+            price: price === '' ? null : price,
+            quantity: quantity === '' ? null : quantity,
+            totalprice: document.getElementById('si_totalprice').value
+        }, editingStockInItemId, false);
+
+        if (closeModal) {
+            bootstrap.Modal.getInstance(stockInItemModal).hide();
+        }
+
+        loadStockInItems();
+    }
+
+    async function saveAndNewStockInItem() {
+        await saveStockInItem(false);
+
+        editingStockInItemId = null;
+        document.getElementById('si_price').value = '';
+        document.getElementById('si_quantity').value = '';
+        document.getElementById('si_totalprice').value = '';
+        if (itemDropdown) itemDropdown.value = null;
+
+        document.querySelector('#stockInItemModal .modal-title').innerText = "Add Stock In Item";
+        document.getElementById('si_quantity').focus();
+    }
+
+    $(document).ready(() => {
+        initStockInItemGrid();
+
+        $('#stockInItemModal').on('shown.bs.modal', function () {
+            $(document).off('focusin.modal');
+        });
+    });
+
+</script>
+
+<style>
+    #stockInItemGrid_toolbarItems {
+        height: 10px !important;
+    }
+</style>

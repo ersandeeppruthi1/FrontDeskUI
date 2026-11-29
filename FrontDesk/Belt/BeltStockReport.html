@@ -1,0 +1,119 @@
+    <div class="container body-content">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+        <div class="container mt-4">
+            <form>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="startDate" class="form-label">Start Date</label>
+                        <input type="date" class="form-control" id="startDate" onchange="refreshGrid()">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="endDate" class="form-label">End Date</label>
+                        <input type="date" class="form-control" id="endDate" onchange="refreshGrid()">
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div id="patienDetailInfoFull">
+            <div id="beltStockGrid"></div>
+
+        </div>
+    </div>
+
+    <script>
+        let beltStockGrid;
+
+        const dateFormat = { type: 'dateTime', format: 'dd/MM/yyyy' };
+        const beltColumns = [
+            { field: 'stockitemname', headerText: 'Belt', width: 180 },
+            { field: 'itemstock', headerText: 'Quantity', textAlign: 'Right', width: 100 },
+            { field: 'price', headerText: 'Price', textAlign: 'Right', format: 'N2', width: 100 },
+            { field: 'expiry', headerText: 'Expiry Date', type: 'dateTime', format: dateFormat, width: 140 },
+            { field: 'purchasedate', headerText: 'Bill Date', type: 'dateTime', format: dateFormat, width: 140 },
+            { field: 'paymenttype', headerText: 'Payment Type', width: 140 }
+        ];
+
+        function initBeltGrid() {
+            ej.grids.Grid.Inject(
+                ej.grids.Filter, ej.grids.Group, ej.grids.Page, ej.grids.Sort,
+                ej.grids.Toolbar, ej.grids.ColumnChooser, ej.grids.ExcelExport, ej.grids.PdfExport
+            );
+
+            beltStockGrid = new ej.grids.Grid({
+                dataSource: [],
+                allowPaging: true,
+                pageSettings: { pageSize: 10 },
+                allowSorting: true,
+                allowFiltering: true,
+                filterSettings: { type: 'Excel' },
+                showColumnChooser: true,
+                allowExcelExport: true,
+                allowPdfExport: true,
+                selectionSettings: { type: 'Multiple' },
+                toolbar: [
+                    'Search',
+                    'ColumnChooser',
+                    { prefixIcon: 'e-icons e-excelexport', tooltipText: 'Export Excel', id: 'excelExport' },
+                    { prefixIcon: 'e-icons e-pdfexport', tooltipText: 'Export PDF', id: 'pdfExport' },
+                    { prefixIcon: 'e-icons e-refresh', tooltipText: 'Refresh', id: 'refreshGrid' }
+                ],
+                columns: beltColumns,
+                toolbarClick: function (args) {
+                    if (args.item.id === 'excelExport') {
+                        beltStockGrid.excelExport({ fileName: `BeltStock_${new Date().toISOString()}.xlsx`, exportType: 'AllPages' });
+                    }
+                    if (args.item.id === 'pdfExport') {
+                        beltStockGrid.pdfExport({ fileName: `BeltStock_${new Date().toISOString()}.pdf`, exportType: 'CurrentPage', pageOrientation: 'Landscape' });
+                    }
+                    if (args.item.id === 'refreshGrid') {
+                        refreshGrid();
+                    }
+                }
+            });
+
+            beltStockGrid.appendTo('#beltStockGrid');
+
+            setTimeout(() => {
+                document.getElementById('beltStockGrid_toolbarItems').style.setProperty('height', '10px', 'important');
+            }, 100);
+        }
+
+        async function refreshGrid() {
+            const startDate = document.getElementById("startDate").value;
+            const endDate = document.getElementById("endDate").value;
+
+            let filterCondition = `purchasedate >= '${startDate}' AND purchasedate <= '${endDate}' AND stocktype is null`;
+
+            const data = await DBHandler.fetchEntityRecords(
+                'frontdeskstockitemin',
+                '*',
+                'createdon',
+                'desc',
+                filterCondition,
+                true
+            );
+
+            beltStockGrid.dataSource = (data || []).map(x => ({
+                stockitemname: x.stockitemname || '',
+                itemstock: x.itemstock || 0,
+                price: parseFloat(x.price) || 0,
+                expiry: x.expiry ? new Date(x.expiry) : null,
+                purchasedate: x.purchasedate ? new Date(x.purchasedate) : null,
+                paymenttype: x.paymenttype || 'Unknown'
+            }));
+        }
+
+        function initializePage() {
+            $("#startDate").val(getDefaultValue('currentMonthStartDate'));
+            $("#endDate").val(getDefaultValue('currentMonthEndDate'));
+
+            initBeltGrid();
+            refreshGrid();
+        }
+
+        $(document).ready(() => {
+            initializePage();
+        });
+    </script>

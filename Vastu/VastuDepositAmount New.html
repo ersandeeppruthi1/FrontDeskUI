@@ -1,0 +1,299 @@
+<div class="container2 mt-4">
+    <div id="vastuDepositGrid"></div>
+</div>
+
+<div class="modal fade" id="vastuDepositModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title">Add Deposit Amount</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+                <form id="vastuDepositForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label>Bill Number <span class="text-danger">*</span></label>
+                            <input type="text" id="VastuBill" class="form-control" />
+                        </div>
+                        <div class="col-md-6">
+                            <label>Pending Amount</label>
+                            <input type="text" id="txtPendingAmount" class="form-control" readonly disabled />
+                        </div>
+                        <div class="col-md-4">
+                            <label>Amount <span class="text-danger">*</span></label>
+                            <input type="number" id="txtAmount" class="form-control" step="0.01" min="0" />
+                        </div>
+                        <div class="col-md-4">
+                            <label>Date <span class="text-danger">*</span></label>
+                            <input type="date" id="txtDate" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label>Payment Type <span class="text-danger">*</span></label>
+                            <input type="text" id="ddlPaymentType" class="form-control" />
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="submitVastuAmount()">Save</button>
+                <button class="btn btn-success" onclick="submitVastuAmount(false)">Save & New</button>
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+    let vastuDepositGrid;
+    let billDropdown;
+    let paymentTypeDropdown;
+    let vastubills = [];
+
+    function initVastuDepositGrid() {
+        ej.grids.Grid.Inject(
+            ej.grids.Page,
+            ej.grids.Sort,
+            ej.grids.Filter,
+            ej.grids.Toolbar,
+            ej.grids.ExcelExport,
+            ej.grids.PdfExport,
+            ej.grids.ColumnChooser
+        );
+
+        vastuDepositGrid = new ej.grids.Grid({
+            dataSource: [],
+            allowPaging: true,
+            allowSorting: true,
+            allowFiltering: true,
+            filterSettings: { type: 'Excel' },
+            showColumnChooser: true,
+            allowExcelExport: true,
+            allowPdfExport: true,
+            pageSettings: { pageSize: 10 },
+            sortSettings: { columns: [{ field: 'billcreatedon', direction: 'Descending' }] },
+            toolbar: [
+                'Search',
+                'ColumnChooser',
+                { prefixIcon: 'e-icons e-excelexport', tooltipText: 'Export Excel', id: 'excelExport' },
+                { prefixIcon: 'e-icons e-pdfexport', tooltipText: 'Export PDF', id: 'pdfExport' },
+                { prefixIcon: 'e-icons e-refresh', tooltipText: 'Refresh', id: 'refreshGrid' },
+                { text: 'New', prefixIcon: 'e-icons e-plus', id: 'newDeposit' },
+                { text: 'Delete', prefixIcon: 'e-icons e-delete', id: 'deleteDeposit' }
+            ],
+
+            columns: [
+                { type: 'checkbox', width: 50 },
+                { field: 'billnumber', headerText: 'Bill Number', width: 160 },
+                {
+                    field: 'date', headerText: 'Date', type: 'date',
+                    format: { type: 'date', format: 'dd/MMM/yyyy' }, width: 150
+                },
+                { field: 'paymenttype', headerText: 'Payment Type', width: 160 },
+                { field: 'depositamount', headerText: 'Amount', width: 150, textAlign: 'Right', format: 'N2' },
+                {
+                    field: 'createdon', headerText: 'Created On', type: 'date',
+                    format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' }, width: 160, visible: false
+                },
+                { field: 'id', visible: false },
+                { field: 'billcreatedon', visible: false },
+                { field: 'vastubillid', visible: false }
+            ],
+
+            toolbarClick: async function (args) {
+
+                if (args.item.id === 'excelExport') {
+                    vastuDepositGrid.excelExport({
+                        fileName: `VastuDeposits_${new Date().getTime()}.xlsx`,
+                        exportType: 'AllPages'
+                    });
+                }
+
+                if (args.item.id === 'pdfExport') {
+                    vastuDepositGrid.pdfExport({
+                        fileName: `VastuDeposits_${new Date().getTime()}.pdf`,
+                        pageOrientation: 'Landscape'
+                    });
+                }
+
+                if (args.item.id === 'refreshGrid') {
+                    loadVastuBillItems();
+                }
+
+                if (args.item.id === 'newDeposit') {
+                    openDepositModal();
+                }
+
+                if (args.item.id === 'deleteDeposit') {
+                    const selected = vastuDepositGrid.getSelectedRecords();
+                    if (!selected.length) return alert("Select record(s)");
+
+                    if (!confirm(`Delete ${selected.length} record(s)?`)) return;
+
+                    const ids = selected.map(r => r.id);
+                    const billIds = [...new Set(selected.map(r => r.vastubillid))];
+                    await deleteRecordData('vastubilldepositamount', ids, true, true);
+                    for (const billId of billIds) await recalculateBill(billId);
+                    loadVastuBillItems();
+                }
+            }
+        });
+
+        vastuDepositGrid.appendTo('#vastuDepositGrid');
+    }
+
+    async function loadDataonLoad() {
+        ej.base.enableRipple(true);
+
+        paymentTypeDropdown = new ej.dropdowns.DropDownList({
+            dataSource: ['Cash', 'Online'],
+            value: 'Cash',
+            placeholder: 'Select Payment Type'
+        });
+        paymentTypeDropdown.appendTo('#ddlPaymentType');
+
+        initVastuDepositGrid();
+        await loadVastuBillItems();
+
+        if (getQueryStringParam('vastubillid')) {
+            openDepositModal(getQueryStringParam('vastubillid'));
+        }
+    }
+
+    async function openDepositModal(billId = null) {
+        vastubills = await DBHandler.fetchEntityRecords(
+            'vastubill',
+            'id,name,billid,pendingamount,depositamount,totalamount',
+            'createdon',
+            'desc',
+            'pendingamount>0'
+        ) || [];
+
+        document.getElementById('vastuDepositForm').reset();
+        $('#txtDate').val(getDefaultValue('currentDate'));
+        $('#txtPendingAmount').val('');
+        paymentTypeDropdown.value = 'Cash';
+
+        if (billDropdown) billDropdown.destroy();
+
+        new bootstrap.Modal(vastuDepositModal, { focus: false }).show();
+
+        billDropdown = new ej.dropdowns.DropDownList({
+            dataSource: vastubills,
+            fields: { text: 'billid', value: 'id' },
+            placeholder: 'Select Bill Number',
+            allowFiltering: true,
+            filterBarPlaceholder: 'Search bills...',
+            ignoreCase: true,
+            filterType: 'Contains',
+            popupHeight: '250px',
+            change: showPendingAmount
+        });
+        billDropdown.appendTo('#VastuBill');
+
+        if (billId) {
+            billDropdown.value = billId;
+        }
+    }
+
+    function showPendingAmount() {
+        const bill = vastubills.find(p => p.id == billDropdown.value);
+        $('#txtPendingAmount').val(bill ? formatIndianCurrency(bill.pendingamount) : '');
+    }
+
+    async function recalculateBill(billId) {
+        const [bills, items] = await Promise.all([
+            DBHandler.fetchEntityRecords('vastubill', 'id,totalamount', 'id', 'asc', `id = '${billId}'`),
+            DBHandler.fetchEntityRecords('vastubilldepositamount', 'id,depositamount', 'createdon', 'desc', `vastubillid = '${billId}'`)
+        ]);
+        if (!bills || !bills.length) return null;
+
+        const totalDepositAmount = (items || []).reduce((sum, item) => sum + parseFloat(item.depositamount || 0), 0);
+        const pendingAmount = bills[0].totalamount - totalDepositAmount;
+
+        await DBHandler.submitRecordData("vastubill", {
+            depositamount: totalDepositAmount,
+            pendingamount: pendingAmount
+        }, billId, false);
+
+        return pendingAmount;
+    }
+
+    async function submitVastuAmount(closeModal = true) {
+        const paymentType = paymentTypeDropdown.value;
+        const date = $("#txtDate").val();
+        const amount = $("#txtAmount").val();
+        const vastubill = billDropdown.value;
+
+        if (!paymentType || !date || !amount || !vastubill) {
+            alert("Please fill all fields!");
+            return;
+        }
+
+        await DBHandler.submitRecordData("vastubilldepositamount", {
+            vastubillid: vastubill,
+            depositamount: amount,
+            date: date,
+            paymenttype: paymentType
+        });
+
+        const pendingAmount = await recalculateBill(vastubill);
+
+        showSuccessMessage("Vastu Bill Deposit Amount saved successfully!");
+
+        if (closeModal) {
+            bootstrap.Modal.getInstance(vastuDepositModal).hide();
+        } else {
+            const bill = vastubills.find(p => p.id == vastubill);
+            if (bill && pendingAmount !== null) {
+                bill.pendingamount = pendingAmount;
+                showPendingAmount();
+            }
+            $("#txtAmount").val("");
+        }
+
+        loadVastuBillItems();
+    }
+
+    async function loadVastuBillItems() {
+        const joinCondition = "LEFT JOIN vastubill ON vastubill.id = vastubilldepositamount.vastubillid";
+
+        const items = await DBHandler.fetchEntityRecords(
+            'vastubilldepositamount',
+            'vastubilldepositamount.*, vastubill.billid as billnumber, vastubill.createdon as billcreatedon',
+            'vastubill.createdon',
+            'desc',
+            'vastubill.pendingamount = 0 AND vastubilldepositamount.paymenttype = \'Cash\'',
+            true,
+            0,
+            joinCondition
+        ) || [];
+
+        vastuDepositGrid.dataSource = items.map(item => ({
+            ...item,
+            depositamount: parseFloat(item.depositamount || 0),
+            date: item.date ? new Date(item.date) : null,
+            createdon: item.createdon ? new Date(item.createdon) : null,
+            billcreatedon: item.billcreatedon ? new Date(item.billcreatedon) : null
+        }));
+    }
+
+    $(document).ready(() => {
+        loadDataonLoad();
+
+        $('#vastuDepositModal').on('shown.bs.modal', function () {
+            $(document).off('focusin.modal');
+        });
+    });
+
+</script>
+
+<style>
+    #vastuDepositGrid_toolbarItems {
+        height: 10px !important;
+    }
+</style>

@@ -1,0 +1,275 @@
+<div class="container body-content">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <div class="container mt-4">
+        <form>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label for="startDate" class="form-label">Start Date</label>
+                    <input type="date" class="form-control" id="startDate">
+                </div>
+                <div class="col-md-4">
+                    <label for="endDate" class="form-label">End Date</label>
+                    <input type="date" class="form-control" id="endDate">
+                </div>
+            </div>
+        </form>
+
+        <div class="mt-4 d-flex flex-wrap">
+            <button type="button" class="btn btn-primary me-2 mb-2 mx-2" id="searchButton" onclick="fetchData()">
+                Search
+            </button>
+
+            <button type="button" class="btn btn-danger me-2 mb-2 mx-2" id="exportPdfButton"
+                onclick="exportTableToPdfPatientNew1()">
+                Export PDF
+            </button>
+
+            <button type="button" class="btn btn-primary mb-2 mx-2" id="exportCsvButton" onclick="exportToCSVPatient()">
+                Export CSV
+            </button>
+        </div>
+
+    </div>
+
+    <div id="reportContainer"></div>
+
+    <style>
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+
+        tr {}
+
+        .caption2 {
+            caption-side: top;
+            text-align: center;
+            font-weight: bolder;
+            color: black;
+            padding: 2px;
+        }
+
+        .tblPatient td,
+        .transactionTable td {
+            border: 1px solid #ccc;
+            /* padding: 4px; */
+        }
+    </style>
+</div>
+
+<script>
+
+    async function fetchData() {
+
+        const startDate = document.getElementById("startDate").value;
+        const endDate = document.getElementById("endDate").value;
+
+        if (!startDate || !endDate) {
+            alert("Please select start and end date");
+            return;
+        }
+
+        try {
+            showLoader();
+            // Prepare filters
+            const beltFilter = "groupname='Physiotherapy Belt'";
+
+            const openingInFilter =
+                `purchasedate < '${startDate}' GROUP BY stockitemid`;
+
+            const purchaseInFilter =
+                `purchasedate >= '${startDate}' 
+             AND purchasedate <= '${endDate}' 
+             GROUP BY stockitemid`;
+
+            const openingOutFilter =
+                `saledate < '${startDate}' 
+             AND stockitemid IS NOT NULL 
+             GROUP BY stockitemid`;
+
+            const saleOutFilter =
+                `saledate >= '${startDate}' 
+             AND saledate <= '${endDate}' 
+             AND stockitemid IS NOT NULL 
+             GROUP BY stockitemid`;
+
+            // 🚀 Run all requests in parallel
+            const [
+                beltData,
+                openingStockIn,
+                purchaseStockIn,
+                openingStockOut,
+                saleStockOut
+            ] = await Promise.all([
+
+                DBHandler.fetchEntityRecords(
+                    'frontdeskdepartment',
+                    'id,name',
+                    'name',
+                    'desc',
+                    beltFilter
+                ),
+
+                DBHandler.fetchEntityRecords(
+                    'frontdeskstockitemin',
+                    'stockitemid, SUM(itemstock) as totalstock',
+                    'stockitemid',
+                    'desc',
+                    openingInFilter
+                ),
+
+                DBHandler.fetchEntityRecords(
+                    'frontdeskstockitemin',
+                    'stockitemid, SUM(itemstock) as totalstock',
+                    'stockitemid',
+                    'desc',
+                    purchaseInFilter
+                ),
+
+                DBHandler.fetchEntityRecords(
+                    'frontdeskstockitemhistory',
+                    'stockitemid, count(1) as totalstock',
+                    'stockitemid',
+                    'desc',
+                    openingOutFilter
+                ),
+
+                DBHandler.fetchEntityRecords(
+                    'frontdeskstockitemhistory',
+                    'stockitemid, count(1) as totalstock',
+                    'stockitemid',
+                    'desc',
+                    saleOutFilter
+                )
+            ]);
+
+            // Store combined result
+            patientCache = {
+                beltData,
+                openingStockIn,
+                purchaseStockIn,
+                openingStockOut,
+                saleStockOut
+            };
+
+            createTable();
+            hideLoader();
+        } catch (error) {
+            console.error(error);
+            alert("Error loading report data");
+        }
+    }
+
+
+    function createTable() {
+
+        const {
+            beltData,
+            openingStockIn,
+            purchaseStockIn,
+            openingStockOut,
+            saleStockOut
+        } = patientCache;
+
+        const mapByStockId = (arr) => {
+            const map = {};
+            (arr || []).forEach(x => {
+                map[x.stockitemid] = Number(x.totalstock) || 0;
+            });
+            return map;
+        };
+
+        const openingInMap = mapByStockId(openingStockIn);
+        const purchaseInMap = mapByStockId(purchaseStockIn);
+        const openingOutMap = mapByStockId(openingStockOut);
+        const saleOutMap = mapByStockId(saleStockOut);
+
+        // ✅ totals
+        let sumOpening = 0;
+        let sumPurchase = 0;
+        let sumTotal = 0;
+        let sumSaleOut = 0;
+        let sumPending = 0;
+
+        let html = `
+        <table class="table table-bordered table-striped">
+            <thead class="table-dark">
+                <tr>
+                    <th>Belt Name</th>
+                    <th>Opening Stock</th>
+                    <th>New Purchase</th>
+                    <th>Total</th>
+                    <th>Sale Out</th>
+                    <th>Pending</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+        beltData.sort((a, b) => a.name.localeCompare(b.name)).forEach(belt => {
+
+            const stockId = belt.id;
+
+            const openingIn = openingInMap[stockId] || 0;
+            const openingOut = openingOutMap[stockId] || 0;
+            const purchaseIn = purchaseInMap[stockId] || 0;
+            const saleOut = saleOutMap[stockId] || 0;
+
+            const openingStock = openingIn - openingOut;
+            const total = openingStock + purchaseIn;
+            const salePending = total - saleOut;
+
+            // ✅ accumulate totals
+            sumOpening += openingStock;
+            sumPurchase += purchaseIn;
+            sumTotal += total;
+            sumSaleOut += saleOut;
+            sumPending += salePending;
+
+            html += `
+            <tr>
+                <td>${belt.name}</td>
+                <td>${openingStock}</td>
+                <td>${purchaseIn}</td>
+                <td>${total}</td>
+                <td>${saleOut}</td>
+                <td>${salePending}</td>
+            </tr>
+        `;
+        });
+
+        // ✅ total row
+        html += `
+        <tr style="font-weight:bold;background:#e9ecef">
+            <td>Total</td>
+            <td>${sumOpening}</td>
+            <td>${sumPurchase}</td>
+            <td>${sumTotal}</td>
+            <td>${sumSaleOut}</td>
+            <td>${sumPending}</td>
+        </tr>
+    `;
+
+        html += `
+            </tbody>
+        </table>
+    `;
+
+        document.getElementById("reportContainer").innerHTML = html;
+    }
+
+    function onDomLoaded() {
+        const today = new Date();
+        const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+
+        $("#startDate").val(getDefaultValue('currentMonthStartDate'));
+        $("#endDate").val(getDefaultValue('currentMonthEndDate'));
+        $('#DoctorFilter').select2();
+        fetchData();
+    }
+
+    $(document).ready(async () => {
+        onDomLoaded();
+    });
+
+</script>

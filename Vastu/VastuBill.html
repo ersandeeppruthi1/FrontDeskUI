@@ -1,0 +1,245 @@
+    <div class="container mt-4">
+        <h2 class="text-center text-primary">Vastu Bill Item Management</h2>
+        <div class="card p-3">
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Bill Number <span class="text-danger">*</span></label>
+                    <select class="form-select" id="VastuBill" onchange="loadVastuBillItems()">
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Item Name <span class="text-danger">*</span></label>
+                    <select class="form-select" id="VastuItem" onchange="populateItemPrice3()">
+                    </select>
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Price <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" value="" id="txtPrice">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Quantity <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" placeholder="Enter Quantity" id="txtQuantity">
+                </div>
+            </div>
+            <div class="d-flex justify-content-end">
+                <button class="btn btn-primary" onclick="submitVastuBillId()">Add Bill Item</button>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <div id="searchAndActionsContainer"></div>
+
+            <table class="table table-bordered" id="tableBody" oninput="">
+                <thead>
+                    <tr id="headingrow">
+                        <th>Item Name</th>
+                        <th>Price</th>
+                        <th>Quantity</th>
+                        <th>Total Price</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+                <tfoot>
+                    <tr id="trTotalBillAmount" style="display:none;">
+                        <th colspan="4">
+                            <div class="text-end">
+                                <strong id="divTotalBillAmount">Total Bill Amount: 0.00</strong>
+                            </div>
+                        </th>
+                        <th></th>
+                    </tr>
+                    <tr id="trBalance" style="display:none;">
+                        <th colspan="4">
+                            <div class="text-end">
+                                <strong id="divBalance">Balance: 0.00</strong>
+                            </div>
+                        </th>
+                        <th></th>
+                    </tr>
+                    <tr>
+                        <th colspan="4">
+                            <div class="text-end">
+                                <strong id="divTotalAmount">Total Amount: 0.00</strong>
+                            </div>
+                        </th>
+                        <th></th>
+                    </tr>
+                </tfoot>
+            </table>
+
+        </div>
+    </div>
+
+
+    <script>
+
+        var itemPrice = [];
+        var vastubills = [];
+
+        async function loadDataonLoad() {
+            createSearchAndActions('searchAndActionsContainer');
+
+            vastubills = await DBHandler.fetchEntityRecords(
+                'vastubill',
+                'id,name,billid,balance',
+                'createdon',
+                'desc',
+                ''
+            );
+            itemPrice = await StaticDBHandler.fetchEntityRecords(
+                'vastuitem',
+                'id,name,price',
+                'name',
+                'asc',
+                ''
+            );
+            loadEntityInControl($('#VastuBill'), vastubills, "billid", "id");
+            var vastubillid = getQueryStringParam('vastubillid');
+            if (vastubillid) {
+                $('#VastuBill').val(vastubillid).trigger('change');
+            }
+            loadEntityInControl($('#VastuItem'), itemPrice, "name,price", "id");
+        }
+
+        function populateItemPrice3() {
+            var selectedItemid = $('#VastuItem').val();
+            if (selectedItemid) {
+                // Ensure itemPrice is treated as an array for filtering
+                var filterItem = itemPrice.filter(p => p.id == selectedItemid); // Assuming 'id' matches selectedItemid
+                if (filterItem.length > 0) {
+                    $('#txtPrice').val(filterItem[0].price);
+                } else {
+                    $('#txtPrice').val(''); // Clear the price field if no match is found
+                    console.warn('No matching item found for the selected ID.');
+                }
+            }
+        }
+
+        function submitVastuBillId() {
+            let quantity = $("#txtQuantity").val();
+            let vastubill = $("#VastuBill").val();
+            let vastuItem = $("#VastuItem").val();
+            let price = $("#txtPrice").val();
+
+            if (!quantity || !vastubill || !vastuItem || !price) {
+                alert("Please fill all fields!");
+                return;
+            }
+
+            let billData = {
+                vastubillid: vastubill,
+                itemid: vastuItem,
+                quantity: quantity,
+                price: price
+            };
+
+            DBHandler.submitRecordData("vastubillitem", billData)
+                .then(response => {
+                    showSuccessMessage("Vastu Bill Item saved successfully!");
+
+                    loadVastuBillItems();
+
+                })
+                .catch(error => {
+                    alert("Error saving Vastu Bill Item: " + error.message);
+                    console.error(error);
+                });
+        }
+        async function refreshGrid(){
+            loadVastuBillItems();
+        }
+        async function loadVastuBillItems() {
+            $("#txtQuantity").val("");
+            $("#txtPrice").val("");
+            $("#VastuItem").val(null).trigger("change");
+
+            var filterCondition = "vastubillid='" + $("#VastuBill").val() + "'";
+
+            let tableBody = $("table tbody");
+            tableBody.empty();
+            tableBody.append('<tr><td colspan="100" class="text-center">Loading...</td></tr>');
+
+            const vastuBillItems = await DBHandler.fetchEntityRecords(
+                'vastubillitem',
+                'id,itemid,quantity,price',
+                'createdon',
+                'desc',
+                filterCondition
+            );
+
+            tableBody.empty();
+
+            let total = 0;
+            vastuBillItems.forEach(item => {
+                let itemData = itemPrice.find(p => p.id == item.itemid);
+                let itemName = itemData ? itemData.name : "Unknown";
+                let formattedPrice = parseFloat(item.price).toFixed(2);
+                let formattedQuantity = parseFloat(item.quantity).toFixed(2);
+                let totalPrice = item.quantity * item.price;
+                total += totalPrice;
+
+                tableBody.append(`<tr>
+                                                            <td>${itemName}</td>
+                                                            <td class="left">${formattedPrice}</td>
+                                                            <td class="left">${formattedQuantity}</td>
+                                                            <td class="text-end">${formatIndianCurrency(totalPrice)}</td>
+                                                                                 <td>
+                                                     <button class="btn btn-sm btn-warning" onclick="editVastuItems('${item.id}')">
+                                                                <i class="fas fa-edit"></i>
+                                                            </button>
+                                                            <button class="btn btn-sm btn-danger" onclick="deleteVastuItems('${item.id}')">
+                                                                <i class="fas fa-trash"></i>
+                                                            </button>
+
+                                                 </td>
+
+                                                        </tr>`);
+            });
+
+            var balance = 0;
+            var vastuBill = vastubills.filter(p => p.id == $("#VastuBill").val());
+            if (vastuBill.length > 0 && vastuBill[0].balance > 0) {
+                $("#divBalance").text(`Balance from previous Bills: ${formatIndianCurrency(vastuBill[0].balance)}`);
+                $("#divTotalBillAmount").text(`Total Bill Amount: ${formatIndianCurrency(total)}`);
+                $("#trBalance").css('display', 'table-row');
+                $("#trTotalBillAmount").css('display', 'table-row');
+                balance = vastuBill[0].balance;
+            }
+            else {
+                $("#trBalance").css('display', 'none');
+                $("#trTotalBillAmount").css('display', 'none');
+            }
+
+            $("#divTotalAmount").text(`Total Amount: ${formatIndianCurrency(total + balance)}`);
+
+        }
+        async function deleteVastuItems(id) {
+            deleteRecord("vastubillitem", id, loadVastuBillItems);
+        }
+
+
+        function editVastuItems(id) {
+            var url = "/main.html?gridDisplay=0&entity=01ae6323-ae8a-4c49-af51-035d6159a0f0&type=create&formid=570b8e7f-9bc6-4c5f-8416-5c4bfceec8f2&recordid=" + id;
+            window.open(url, '_blank');
+        }
+
+        function formatIndianCurrency(amount) {
+            return new Intl.NumberFormat("en-IN", {
+                style: "decimal",
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(amount);
+        }
+
+        loadDataonLoad();
+
+        //$(document).ready(async () => {
+        //    loadDataonLoad();
+        //});
+
+
+    </script>

@@ -1,0 +1,819 @@
+     <div class="container">
+        <div id="google_translate_element"></div>
+        <script type="text/javascript">
+            function googleTranslateElementInit() {
+                new google.translate.TranslateElement(
+                    { pageLanguage: 'en', includedLanguages: 'hi,en', layout: google.translate.TranslateElement.InlineLayout.SIMPLE },
+                    'google_translate_element'
+                );
+            }
+            function autoSelectHindi() {
+                const select = document.querySelector("select.goog-te-combo");
+                if (select) {
+                    select.value = "hi"; // Hindi
+                    select.dispatchEvent(new Event("change"));
+                } else {
+                    console.warn("Translate widget not loaded yet.");
+                }
+            }
+
+        </script>
+        <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+
+
+        <div class="col-md-3" translate="no">
+            <label for="impactFilter" class="form-label">Impact Filter</label>
+            <select id="impactFilter" class="form-select">
+                <option value="">Blank</option>
+                <option value="Positive">Positive</option>
+                <option value="Negative">Negative</option>
+                <option value="Archive">Archive</option>
+                <option value="All">All</option>
+            </select>
+        </div>
+
+        <div class="col-md-3" translate="no">
+            <label for="marketFilter" class="form-label">Market Filter</label>
+            <select id="marketFilter" class="form-select">
+                <option value="all">All</option>
+                <option value="relevant">Relevant</option>
+                <option value="irrelevant">Irrelevant</option>
+            </select>
+        </div>
+
+        <div class="row g-3 align-items-end" translate="no">
+            <div class="col-md-3">
+                <label for="startDate" class="form-label">Start Date</label>
+                <input type="text" id="startDate" class="form-control datepicker" placeholder="Start Date">
+            </div>
+            <div class="col-md-3">
+                <label for="endDate" class="form-label">End Date</label>
+                <input type="text" id="endDate" class="form-control datepicker" placeholder="End Date">
+            </div>
+            <div class="col-md-4">
+                <label for="localSearch" class="form-label">Local Search</label>
+                <div class="input-group">
+                    <input type="text" id="localSearch" class="form-control" placeholder="Search title or URL">
+                    <button class="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        Bulk Action
+                    </button>
+                    <ul class="dropdown-menu">
+                        <!--<li><a class="dropdown-item" href="#" onclick="applyBulkAction('Positive')">Mark Positive</a></li>
+                    <li><a class="dropdown-item" href="#" onclick="applyBulkAction('Negative')">Mark Negative</a></li>-->
+                        <li><a class="dropdown-item" href="#" onclick="applyBulkAction('Archive')">Mark Archive</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 align-items-end" translate="no">
+            <div class="col-md-12">
+                <button class="btn btn-primary" onclick="fetchNews()">Search</button>
+                <button class="btn btn-primary"  onclick="translateAndSpeak()">Hindi</button>
+                <button class="btn btn-primary"  onclick="translateAndSpeakEnglish()">English</button>
+                <button class="btn btn-primary"  onclick="translateAndSpeakBoth()">Both</button>
+                <button class="btn btn-outline-primary" onclick="copyTop50News()">Copy Top 50</button>
+                <button class="btn btn-outline-info" onclick="copyAllLinks()">Copy All Links</button>
+                <button class="btn btn-outline-secondary" onclick="archiveTop50News()">Archive Top 50</button>
+            </div>
+
+        </div>
+
+        <div class="row mt-3" translate="no">
+            <div class="col-md-12">
+                <div id="topWordLabels" class="d-flex flex-wrap gap-2"></div>
+            </div>
+        </div>
+
+
+        <!-- Table -->
+        <div class="table-container">
+            <table class="table table-bordered table-striped mt-4" id="newsTable">
+                <thead>
+                    <tr translate="no">
+                        <th><input type="checkbox" id="selectAll" onclick="toggleAllCheckboxes()"></th>
+                        <th>Title</th>
+                        <th style="display:none">URL</th>
+                        <!--<th>Type</th>-->
+                        <!--<th>Publication Date</th>-->
+                        <!--<th>Impact</th>-->
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Populated by JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let allNewsData = [];
+
+        const archivePatterns = [
+            "etimes/bollywood/",
+            "indiatimes.com/entertainment/",
+            "indiatimes.com/tv/news",
+            "indiatimes.com/life-style/",
+            "indiatimes.com/astrology",
+            "indiatimes.com/city/",
+            ".com/opinion",
+            "indiatimes.com/sports/",
+            "indiatimes.com/videos",
+            "economictimes.indiatimes.com/markets/stocks/stock-liveblog",
+            "com/magazines/panache",
+            "/news/sports","/education/news"
+        ];
+
+        const strongMarketKeywords = [
+            "nifty", "bank nifty", "sensex", "stock market", "share price", "stocks in news",
+            "earnings", "ipo", "fpo", "qip", "dividend", "bonus issue", "fii", "dii",
+            "gift nifty", "dalal street", "brokerage", "target price", "trading setup", "stock radar"
+        ];
+
+        const mediumMarketKeywords = [
+            "rbi", "inflation", "cpi", "wpi", "rupee", "bond yield", "forex", "crude", "oil",
+            "diesel", "petrol", "lng", "gas", "hormuz", "monsoon", "el nino", "bank", "banking",
+            "nbfc", "lender", "credit", "interest rate", "exports", "imports", "trade", "manufacturing",
+            "capex", "infrastructure", "real estate", "telecom", "pharma", "it", "auto", "metal",
+            "cement", "consumer", "retail", "fmcg", "energy", "power", "solar", "aviation",
+            "insurance", "mutual fund"
+        ];
+
+        const companyKeywords = [
+            "reliance", "hdfc bank", "icici bank", "sbi", "axis bank", "kotak", "indusind",
+            "tcs", "infosys", "hcltech", "wipro", "lt", "l&t", "itc", "hul", "maruti",
+           "mahindra", "tata", "sun pharma", "power grid", "ntpc", "ultratech", "bajaj",
+            "adani", "coal india", "ongc", "bpcl", "hpcl", "iocl", "lic", "hal"
+        ];
+
+        const ignoreKeywords = [
+            "astrology", "bollywood", "entertainment", "celebrity", "relationship", "wedding", "marriage",
+            "quote of the day", "sports", "ipl", "cricket", "movie", "trailer", "web series", "festival",
+            "baisakhi", "puthandu", "vishu", "horoscope", "animals", "photostory", "lifestyle", "wellness",
+            "religion", "puja", "greetings", "wishes", "images", "viral", "coachella"
+        ];
+
+        function isMarketRelevant(news) {
+            const title = (news.title || "").toLowerCase();
+            const url = (news.url || "").toLowerCase();
+            const text = `${title} ${url}`;
+
+            if (!text.trim()) return false;
+
+            const strongMatches = strongMarketKeywords.filter(keyword => text.includes(keyword)).length;
+            const mediumMatches = mediumMarketKeywords.filter(keyword => text.includes(keyword)).length;
+            const companyMatches = companyKeywords.filter(keyword => text.includes(keyword)).length;
+            const ignoreMatches = ignoreKeywords.filter(keyword => text.includes(keyword)).length;
+
+            const sectionBoost =
+                (url.includes("/markets/") ? 3 : 0) +
+                (url.includes("/business/") ? 2 : 0) +
+                (url.includes("/industry/") ? 2 : 0) +
+                (url.includes("/economy/") ? 2 : 0) +
+                (url.includes("/wealth/") ? 2 : 0) +
+                (url.includes("/banking/") ? 2 : 0);
+
+            const score = (strongMatches * 3) + (mediumMatches * 2) + (companyMatches * 2) + sectionBoost - (ignoreMatches * 3);
+
+            return score >= 3;
+        }
+
+        function getSearchFilteredNews() {
+            const searchText = ($('#localSearch').val() || "").toLowerCase();
+
+            return allNewsData.filter(news =>
+                searchText === "" ||
+                (news.title || "").toLowerCase().includes(searchText) ||
+                (news.url || "").toLowerCase().includes(searchText)
+            );
+        }
+
+        function applyCurrentFilters() {
+            renderTable(getSearchFilteredNews());
+        }
+
+        function getTopWordsFromNews(newsList, limit = 5) {
+            const stopWords = new Set([
+                "the", "and", "for", "with", "from", "that", "this", "are", "was", "were", "has", "have",
+                "had", "will", "would", "could", "should", "into", "over", "after", "before", "under", "about",
+                "than", "then", "they", "them", "their", "you", "your", "our", "out", "not", "but", "who",
+                "what", "when", "where", "why", "how", "all", "new", "via", "says", "say"
+            ]);
+
+            const wordCounts = new Map();
+
+            newsList.forEach(news => {
+                const titleWords = String(news.title || "")
+                    .toLowerCase()
+                    .match(/[a-z0-9]+/g) || [];
+
+                titleWords.forEach(word => {
+                    if (word.length < 3 || stopWords.has(word)) return;
+                    wordCounts.set(word, (wordCounts.get(word) || 0) + 1);
+                });
+            });
+
+            return Array.from(wordCounts.entries())
+                .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+                .slice(0, limit)
+                .map(([word, count]) => ({ word, count }));
+        }
+
+        function renderTopWordLabels(newsList) {
+            const labelsContainer = document.getElementById("topWordLabels");
+            if (!labelsContainer) return;
+
+            labelsContainer.innerHTML = "";
+            const topWords = getTopWordsFromNews(newsList, 5);
+
+            if (!topWords.length) {
+                labelsContainer.style.display = "none";
+                return;
+            }
+
+            labelsContainer.style.display = "flex";
+
+            topWords.forEach((item, index) => {
+                const label = document.createElement("button");
+                label.type = "button";
+                label.className = "badge bg-info text-dark border-0";
+                label.style.cursor = "pointer";
+                label.textContent = `${index + 1}. ${item.word} (${item.count})`;
+                label.title = `Filter rows by ${item.word}`;
+                label.addEventListener("click", function () {
+                    applyTopWordFilter(item.word);
+                });
+                labelsContainer.appendChild(label);
+            });
+        }
+
+        function applyTopWordFilter(word) {
+            const localSearchInput = document.getElementById("localSearch");
+            if (!localSearchInput) return;
+
+            localSearchInput.value = word;
+            $('#localSearch').trigger("input");
+        }
+
+        async function autoArchiveMatchingNews(records, batchSize = 10) {
+            const toArchive = records.filter(news =>
+                !news.impacttype &&
+                news.url &&
+                archivePatterns.some(pattern => news.url.includes(pattern))
+            );
+
+            if (!toArchive.length) return;
+
+            // Mark locally first so archived rows are hidden immediately in UI filters.
+            toArchive.forEach(news => {
+                news.impacttype = "Archive";
+            });
+
+            let failedCount = 0;
+
+            for (let i = 0; i < toArchive.length; i += batchSize) {
+                const batch = toArchive.slice(i, i + batchSize);
+
+                await Promise.all(
+                    batch.map(news =>
+                        DBHandler.submitRecordData("news", { impacttype: "Archive" }, news.id, false)
+                            .catch(err => {
+                                failedCount++;
+                                news.impacttype = "";
+                                console.error(`Error auto-archiving news ${news.id}:`, err);
+                            })
+                    )
+                );
+            }
+
+            if (failedCount > 0) {
+                showSuccessMessage(`${failedCount} auto-archive update(s) failed.`);
+            }
+        }
+
+        // Fetch news records based on date filter
+        function fetchNews() {
+            const startDate = $('#startDate').val();
+            const endDate = $('#endDate').val();
+
+            if (!startDate || !endDate) {
+                showSuccessMessage("Please select both start and end dates.");
+                return Promise.resolve();
+            }
+
+            const filter = `publicationdate >= '${startDate}' AND publicationdate <= '${endDate}'`;
+
+            return DBHandler.fetchEntityRecord("news", "id, title, url, type, impacttype, publicationdate", filter, true)
+                .then(async records => {
+                    allNewsData = records;
+
+                    await autoArchiveMatchingNews(records, 10);
+
+                    applyCurrentFilters();
+                    autoSelectHindi();
+                });
+        }
+
+
+        function renderTable(newsList) {
+            const tableBody = $('#newsTable tbody');
+            tableBody.empty();
+
+            const impactFilter = $('#impactFilter').val();
+            const marketFilter = $('#marketFilter').val();
+
+            const filteredList = newsList.filter(news => {
+                const marketRelevant = isMarketRelevant(news);
+
+                if (marketFilter === "relevant" && !marketRelevant) return false;
+                if (marketFilter === "irrelevant" && marketRelevant) return false;
+                if (impactFilter === "All") return true;
+                if (impactFilter === "") return !news.impacttype;
+                return news.impacttype === impactFilter;
+            });
+
+            renderTopWordLabels(filteredList);
+
+            // ✅ Update document title based on filtered count
+            document.title = `Result Summary + ${filteredList.length}`;
+
+            if (!filteredList.length) {
+                tableBody.append(`<tr><td colspan="7" class="text-center">No records found</td></tr>`);
+                return;
+            }
+
+            filteredList.forEach(news => {
+                const impact = news.impacttype || '';
+
+                const row = `
+                                    <tr newsinenglish="${news.title}" >
+                                        <td><input type="checkbox" class="recordCheckbox" data-id="${news.id}"></td>
+                                        <td><a href="${news.url}" target="_blank">${news.title}</a></td>
+                                        <td style="display:none">${news.url}</td>
+                                        <td translate="no">
+                                            <button class="btn btn-sm btn-success" title="Positive" onclick="updateImpact('${news.id}', 'Positive')">P</button>
+                                            <button class="btn btn-sm btn-danger" title="Negative" onclick="updateImpact('${news.id}', 'Negative')">N</button>
+                                            <button class="btn btn-sm btn-secondary" title="Archive" onclick="updateImpact('${news.id}', 'Archive')">A</button>
+                                        </td>
+                                    </tr>`;
+                tableBody.append(row);
+            });
+        }
+
+
+        // Update individual impact type
+        function updateImpact2(id, impacttype) {
+            // ✅ Remove the specific row from the DOM
+            $(`.recordCheckbox[data-id="${id}"]`).closest('tr').remove();
+
+            // ✅ Update the visible count in the title
+            const remainingVisibleRows = $('#newsTable tbody tr').length;
+            document.title = `Result Summary + ${remainingVisibleRows}`;
+            // ✅ Delay DB update slightly to improve responsiveness
+            return DBHandler.submitRecordData("news", { impacttype: impacttype }, id, true)
+                .then(() => {
+                    const updated = allNewsData.find(x => x.id === id);
+                    if (updated) updated.impacttype = impacttype;
+                })
+                .catch(err => {
+                    console.error("Error updating impacttype:", err);
+                    showSuccessMessage("Failed to update impact.");
+                });
+        }
+
+        // Update individual impact type
+        function updateImpact(id, impacttype) {
+            // ✅ Remove the specific row from the DOM
+            $(`.recordCheckbox[data-id="${id}"]`).closest('tr').remove();
+
+            // ✅ Update the visible count in the title
+            const remainingVisibleRows = $('#newsTable tbody tr').length;
+            document.title = `Result Summary + ${remainingVisibleRows}`;
+
+            // ✅ Delay DB update slightly to improve responsiveness
+            setTimeout(function () {
+                DBHandler.submitRecordData("news", { impacttype: impacttype }, id, false)
+                    .then(() => {
+                        const updated = allNewsData.find(x => x.id === id);
+                        if (updated) updated.impacttype = impacttype;
+                    })
+                    .catch(err => {
+                        console.error("Error updating impacttype:", err);
+                        showSuccessMessage("Failed to update impact.");
+                    });
+            }, 100);
+        }
+
+
+
+        // Format date
+        function formatDate(dateStr) {
+            const d = new Date(dateStr);
+            return d.toLocaleDateString() + ' ' + d.toLocaleTimeString();
+        }
+
+        async function applyBulkAction(impactType) {
+            const visibleCheckboxes = $('.recordCheckbox:visible:checked');
+
+            if (visibleCheckboxes.length === 0) {
+                showSuccessMessage("Please select at least one visible record.");
+                return;
+            }
+
+            const selectedIds = Array.from(visibleCheckboxes, checkbox => $(checkbox).data('id'));
+            const batchSize = 10;
+
+            for (let i = 0; i < selectedIds.length; i += batchSize) {
+                const batch = selectedIds.slice(i, i + batchSize);
+
+                await Promise.all(
+                    batch.map(recordId => updateImpact2(recordId, impactType, false))
+                );
+            }
+
+            $('#localSearch').trigger("input"); // Re-apply filter with current text
+
+        }
+
+        async function writeTextToClipboard(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(text);
+                return;
+            }
+
+            const tempTextArea = document.createElement("textarea");
+            tempTextArea.value = text;
+            tempTextArea.style.position = "fixed";
+            tempTextArea.style.left = "-9999px";
+            document.body.appendChild(tempTextArea);
+            tempTextArea.focus();
+            tempTextArea.select();
+            document.execCommand("copy");
+            document.body.removeChild(tempTextArea);
+        }
+
+        async function copyTop50News() {
+            const rows = Array.from(document.querySelectorAll("#newsTable tbody tr")).slice(0, 50);
+
+            if (!rows.length || rows[0].textContent.includes("No records found")) {
+                showSuccessMessage("No records available to copy.");
+                return;
+            }
+
+            const lines = rows
+                .map((row, index) => {
+                    const link = row.querySelector("td:nth-child(2) a");
+                    if (!link) return null;
+                    const title = (link.textContent || "").trim();
+                    const url = link.getAttribute("href") || "";
+                    return `${index + 1}. ${title} | ${url}`;
+                })
+                .filter(Boolean);
+
+            if (!lines.length) {
+                showSuccessMessage("No valid news rows available to copy.");
+                return;
+            }
+
+            try {
+                await writeTextToClipboard(lines.join("\n"));
+                showSuccessMessage(`Copied ${lines.length} news item(s) to clipboard.`);
+            } catch (err) {
+                console.error("Failed to copy top 50 news:", err);
+                showSuccessMessage("Failed to copy news to clipboard.");
+            }
+        }
+
+        async function copyAllLinks() {
+            const links = Array.from(document.querySelectorAll("#newsTable tbody td:nth-child(2) a"))
+                .map(link => (link.getAttribute("href") || "").trim())
+                .filter(Boolean);
+
+            if (!links.length) {
+                showSuccessMessage("No links available to copy.");
+                return;
+            }
+
+            try {
+                await writeTextToClipboard(links.join("\n"));
+                showSuccessMessage(`Copied ${links.length} link(s) to clipboard.`);
+            } catch (err) {
+                console.error("Failed to copy links:", err);
+                showSuccessMessage("Failed to copy links to clipboard.");
+            }
+        }
+
+        async function archiveTop50News() {
+            const rows = Array.from(document.querySelectorAll("#newsTable tbody tr")).slice(0, 50);
+
+            if (!rows.length || rows[0].textContent.includes("No records found")) {
+                showSuccessMessage("No records available to archive.");
+                return;
+            }
+
+            const targetIds = rows
+                .map(row => row.querySelector(".recordCheckbox"))
+                .filter(Boolean)
+                .map(checkbox => checkbox.getAttribute("data-id"));
+
+            if (!targetIds.length) {
+                showSuccessMessage("No valid records found to archive.");
+                return;
+            }
+
+            const targetSet = new Set(targetIds);
+            allNewsData.forEach(item => {
+                if (targetSet.has(item.id)) item.impacttype = "Archive";
+            });
+
+            rows.forEach(row => row.remove());
+            document.title = `Result Summary + ${$('#newsTable tbody tr').length}`;
+
+            const failedIds = [];
+            const batchSize = 10;
+
+            for (let i = 0; i < targetIds.length; i += batchSize) {
+                const batch = targetIds.slice(i, i + batchSize);
+
+                await Promise.all(
+                    batch.map(id =>
+                        DBHandler.submitRecordData("news", { impacttype: "Archive" }, id, false)
+                            .catch(err => {
+                                failedIds.push(id);
+                                console.error(`Failed to archive ${id}:`, err);
+                            })
+                    )
+                );
+            }
+
+            if (failedIds.length) {
+                const failedSet = new Set(failedIds);
+                allNewsData.forEach(item => {
+                    if (failedSet.has(item.id)) item.impacttype = "";
+                });
+                applyCurrentFilters();
+                showSuccessMessage(`Archived ${targetIds.length - failedIds.length}/${targetIds.length}. Some updates failed.`);
+                return;
+            }
+
+            showSuccessMessage(`Archived top ${targetIds.length} news item(s).`);
+        }
+
+
+
+        // Toggle all checkboxes
+        function toggleAllCheckboxes() {
+            const isChecked = $('#selectAll').prop('checked');
+            $('.recordCheckbox').prop('checked', isChecked);
+        }
+
+        function onLoadRender() {
+            const today = new Date();
+
+            const startDate = new Date(today);
+            startDate.setDate(today.getDate() - 2); // 2 days before
+
+            const endDate = new Date(today);
+            endDate.setDate(today.getDate() + 1); // 1 day after
+
+            $("#startDate").val(startDate.toISOString().split('T')[0]);
+            $("#endDate").val(endDate.toISOString().split('T')[0]);
+
+            $(".datepicker").datepicker({ dateFormat: "yy-mm-dd" });
+
+            $('#impactFilter').on('change', function () {
+                applyCurrentFilters();
+            });
+
+            $('#marketFilter').on('change', function () {
+                applyCurrentFilters();
+            });
+
+            fetchNews().then(() => {
+                setTimeout(syncNews, 100); // Initial update shortly after data is loaded
+            });
+
+            setInterval(syncNews, 300000); // Every 5 minutes
+        }
+        function syncNews() {
+            const today = new Date().toISOString().split("T")[0];
+            const yesterdaySyncKey = "yesterdaySyncDate";
+
+            // ✅ Check if Yesterday sync was already done today
+            const lastSync = localStorage.getItem(yesterdaySyncKey);
+            const shouldSyncYesterday = lastSync !== today;
+
+            // ✅ Sequentially call all updates regardless of success/failure
+            updateNewsFetcherRecord("5310dbc7-cf6e-4c5a-8cb7-33bcae9ccffa", "newsfetcher", "EconomicsTimesToday")
+                .finally(() => updateNewsFetcherRecord("29eeb1fb-82f9-4da7-9857-768a80cddb4b", "newsfetcher", "TimesOfIndia"))
+                .finally(() => {
+                    if (shouldSyncYesterday) {
+                        updateNewsFetcherRecord("7ff8f9ff-13af-4081-9b2f-ade612238602", "newsfetcher", "EconomicsTimesYesterday")
+                            .finally(() =>
+                                updateNewsFetcherRecord("6b05f68c-7772-4ffb-98dd-401ca9ae68f5", "newsfetcher", "TimesOfIndiaYesterday")
+                                    .finally(() => {
+                                        localStorage.setItem(yesterdaySyncKey, today);
+                                        //fetchNews();
+                                        console.log("✅ Yesterday records synced once today.");
+                                    })
+                            );
+                    }
+                    else {
+                        //fetchNews();
+                    }
+                });
+        }
+
+        function updateNewsFetcherRecord(recordId, entityName, name) {
+            const updateData = { name: name };
+
+            return DBHandler.submitRecordData(entityName, updateData, recordId, false)
+                .then(() => {
+                    console.log(`✅ ${name} updated successfully.`);
+                })
+                .catch(err => {
+                    console.error(`❌ Failed to update ${name}:`, err);
+                });
+        }
+
+
+        // Local search logic
+        $('#localSearch').on('input', function () {
+            applyCurrentFilters();
+        });
+
+
+        // Global flag to stop translation and speech
+        window.stopTranslation = false;
+
+        async function translateAndSpeak() {
+            const rows = document.querySelectorAll("#newsTable tbody tr");
+
+            for (const [index, row] of Array.from(rows).entries()) {
+                // Stop processing if the flag is set
+                if (window.stopTranslation) {
+                    console.log("Translation has been stopped.");
+                    break;
+                }
+                const englishText = row.getAttribute("newsinenglish");
+                const tds = row.querySelectorAll("td");
+                if (tds.length > 1) {
+                    const link = tds[1].querySelector("a");
+                    if (link) {
+                        // Prevent browser translation on the row and link
+                        row.setAttribute("translate", "no");
+                        link.setAttribute("translate", "no");
+
+                        row.scrollIntoView({ behavior: "smooth", block: "center" });
+                        row.style.backgroundColor = "yellow";
+
+                        // Create and insert element to display the English text above the Hindi text
+                        const englishElement = document.createElement("div");
+                        englishElement.setAttribute("translate", "no");
+                        englishElement.style.fontWeight = "bold";
+                        englishElement.style.marginBottom = "5px";
+                        englishElement.textContent = englishText;
+                        link.parentNode.insertBefore(englishElement, link);
+
+                        const hindiText = link.textContent.trim();
+                        console.log(`Speaking row ${index + 1}: ${hindiText}`);
+                        
+                        // Check stop flag before starting translation/speech
+                        if (window.stopTranslation) {
+                            row.style.backgroundColor = "";
+                            break;
+                        }
+                        // await speakText(englishText);
+                        
+                        if (window.stopTranslation) {
+                            row.style.backgroundColor = "";
+                            break;
+                        }
+                        await speakText(hindiText);
+
+                        row.style.backgroundColor = "";
+                    }
+                }
+            }
+        }
+
+
+        async function translateAndSpeakEnglish() {
+            const rows = document.querySelectorAll("#newsTable tbody tr");
+
+            for (const [index, row] of Array.from(rows).entries()) {
+                // Stop processing if the flag is set
+                if (window.stopTranslation) {
+                    console.log("Translation has been stopped.");
+                    break;
+                }
+                const englishText = row.getAttribute("newsinenglish");
+                const tds = row.querySelectorAll("td");
+                if (tds.length > 1) {
+                    const link = tds[1].querySelector("a");
+                    if (link) {
+                        // Prevent browser translation on the row and link
+                        row.setAttribute("translate", "no");
+                        link.setAttribute("translate", "no");
+
+                        row.scrollIntoView({ behavior: "smooth", block: "center" });
+                        row.style.backgroundColor = "yellow";
+
+                        // Create and insert element to display the English text above the Hindi text
+                        const englishElement = document.createElement("div");
+                        englishElement.setAttribute("translate", "no");
+                        englishElement.style.fontWeight = "bold";
+                        englishElement.style.marginBottom = "5px";
+                        englishElement.textContent = englishText;
+                        link.parentNode.insertBefore(englishElement, link);
+
+                        const hindiText = link.textContent.trim();
+                        console.log(`Speaking row ${index + 1}: ${hindiText}`);
+                        
+                        // Check stop flag before starting translation/speech
+                        if (window.stopTranslation) {
+                            row.style.backgroundColor = "";
+                            break;
+                        }
+                        await speakText(englishText);
+                        
+                        if (window.stopTranslation) {
+                            row.style.backgroundColor = "";
+                            break;
+                        }
+                        // await speakText(hindiText);
+
+                        row.style.backgroundColor = "";
+                    }
+                }
+            }
+        }
+
+
+    async function translateAndSpeakBoth() {
+            const rows = document.querySelectorAll("#newsTable tbody tr");
+
+            for (const [index, row] of Array.from(rows).entries()) {
+                // Stop processing if the flag is set
+                if (window.stopTranslation) {
+                    console.log("Translation has been stopped.");
+                    break;
+                }
+                const englishText = row.getAttribute("newsinenglish");
+                const tds = row.querySelectorAll("td");
+                if (tds.length > 1) {
+                    const link = tds[1].querySelector("a");
+                    if (link) {
+                        // Prevent browser translation on the row and link
+                        row.setAttribute("translate", "no");
+                        link.setAttribute("translate", "no");
+
+                        row.scrollIntoView({ behavior: "smooth", block: "center" });
+                        row.style.backgroundColor = "yellow";
+
+                        // Create and insert element to display the English text above the Hindi text
+                        const englishElement = document.createElement("div");
+                        englishElement.setAttribute("translate", "no");
+                        englishElement.style.fontWeight = "bold";
+                        englishElement.style.marginBottom = "5px";
+                        englishElement.textContent = englishText;
+                        link.parentNode.insertBefore(englishElement, link);
+
+                        const hindiText = link.textContent.trim();
+                        console.log(`Speaking row ${index + 1}: ${hindiText}`);
+                        
+                        // Check stop flag before starting translation/speech
+                        if (window.stopTranslation) {
+                            row.style.backgroundColor = "";
+                            break;
+                        }
+                        await speakText(englishText);
+                        
+                        if (window.stopTranslation) {
+                            row.style.backgroundColor = "";
+                            break;
+                        }
+                        await speakText(hindiText);
+
+                        row.style.backgroundColor = "";
+                    }
+                }
+            }
+        }
+
+
+        function speakText(text) {
+            return new Promise(resolve => {
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = "hi-IN";
+            utterance.onend = resolve;
+            speechSynthesis.speak(utterance);
+            });
+        }
+
+         $(document).ready(() => onLoadRender());
+
+
+
+    </script>

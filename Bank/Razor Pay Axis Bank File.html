@@ -1,0 +1,269 @@
+    <div class="container mt-5">
+    <h2 class="mb-4">Razor Pay Axis Bank File</h2>
+    <p>Upload full file it will ignore if the record exists basedup on payment id</p>
+    <p>Update Pancard and Address it will update pan card and address for blank records.</p>
+
+    <!-- File Input and Submit Button -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <label for="csvFile" class="form-label">Upload CSV File:</label>
+            <input type="file" id="csvFile" accept=".csv" class="form-control" onchange="handleFileUpload(event)">
+        </div>
+        <button id="submitBtn" class="btn btn-primary ms-3" onclick="submitRecords()">Submit Records</button>
+        <button id="updateBtn" class="btn btn-primary mb-3" onclick="updatePancardAndAddress()">Update Pancard and Address</button>
+    </div>
+
+
+
+    <!-- Loader -->
+    <div id="loader" class="text-primary my-3"></div>
+
+    <!-- Table Container -->
+    <div id="tableContainer" class="table-responsive">
+        <table id="csvTable" class="table table-bordered table-striped">
+            <thead>
+                <!-- Table Headers will be added dynamically -->
+            </thead>
+            <tbody>
+                <!-- Table Rows will be added dynamically -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+
+    let csvRows = [];
+    let contactMap = {};
+
+    function loadContactDetails() {
+        $('#submitBtn').prop("disabled", true);
+        $('#updateBtn').prop("disabled", true);
+
+        DBHandler.fetchEntityRecord("labcontact", "phonenumber, pancard, address", "", false)
+            .then(labContacts => {
+                contactMap = {};
+
+                labContacts.forEach(contact => {
+                    // Split comma-separated phone numbers
+                    const phoneNumbers = contact.phonenumber.split(',').map(phone => phone.trim());
+
+                    phoneNumbers.forEach(phone => {
+                        // Map each individual phone number to Pancard and Address
+                        contactMap[phone.slice(-10)] = {
+                            pancard: contact.pancard,
+                            address: contact.address
+                        };
+                    });
+                });
+
+                $('#submitBtn').prop("disabled", false);
+                $('#updateBtn').prop("disabled", false);
+            })
+            .catch(error => {
+                console.error("Error loading contact details:", error);
+                $('#submitBtn').prop("disabled", false);
+                $('#updateBtn').prop("disabled", false);
+            });
+    }
+
+
+    async function handleFileUpload(event) {
+        const file = event.target.files[0];
+        if (!file) {
+            alert('Please select a CSV file.');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            const csvData = e.target.result;
+            parseCSVAndDisplay(csvData);
+        };
+        reader.readAsText(file);
+    }
+
+    function parseCSVAndDisplay(csvData) {
+        const rows = csvData.split('\n').map(row => row.split(','));
+        csvRows = rows; // Save rows globally for later use
+
+        const table = document.getElementById('csvTable');
+        const thead = table.querySelector('thead');
+        const tbody = table.querySelector('tbody');
+
+        // Clear existing content
+        thead.innerHTML = '';
+        tbody.innerHTML = '';
+
+        // Populate table headers
+        const headers = rows[0];
+        const selectedHeaders = [
+            'Reverse Serial',
+            'payment date',
+            'item amount',
+            'payment id',
+            'email',
+            'phone',
+            'name',
+            'pancard',
+            'address'
+        ];
+        const headerIndexes = selectedHeaders.slice(1, selectedHeaders.length - 2).map(header => headers.findIndex(h => h.replace(/"/g, '').toLowerCase() === header));
+
+        const headerRow = document.createElement('tr');
+        selectedHeaders.forEach(header => {
+            const th = document.createElement('th');
+            th.textContent = header;
+            headerRow.appendChild(th);
+        });
+        thead.appendChild(headerRow);
+
+        const paymentStatusIndex = headers.findIndex(header => header.replace(/"/g, '').toLowerCase() === 'payment status');
+        const paymentDateIndex = headers.findIndex(header => header.replace(/"/g, '').toLowerCase() === 'payment date');
+        const phoneIndex = headers.findIndex(header => header.replace(/"/g, '').toLowerCase() === 'phone');
+
+        const filteredRows = rows.slice(1)
+            .filter(row => row[paymentStatusIndex]?.replace(/"/g, '').toLowerCase() === 'captured' && row[paymentDateIndex]?.trim())
+            .sort((a, b) => {
+                const dateA = moment(a[paymentDateIndex]?.replace(/"/g, ''), "DD/MM/YYYY HH:mm:ss");
+                const dateB = moment(b[paymentDateIndex]?.replace(/"/g, ''), "DD/MM/YYYY HH:mm:ss");
+                return dateB - dateA;
+            });
+
+        filteredRows.forEach((row, index) => {
+            // Trim phone number to last 10 digits if longer than 10 digits
+            if (row[phoneIndex] && row[phoneIndex].length > 10) {
+                row[phoneIndex] = row[phoneIndex].slice(-10);
+            }
+
+            const contact = contactMap[row[phoneIndex]] || { pancard: '', address: '' };
+
+            const tr = document.createElement('tr');
+            const reverseSerialCell = document.createElement('td');
+            reverseSerialCell.textContent = filteredRows.length - index;
+            tr.appendChild(reverseSerialCell);
+
+            headerIndexes.forEach(index => {
+                const td = document.createElement('td');
+                td.textContent = row[index]?.replace(/"/g, '') || '';
+                tr.appendChild(td);
+            });
+
+            // Add pancard and address dynamically
+            const pancardCell = document.createElement('td');
+            pancardCell.textContent = contact.pancard;
+            tr.appendChild(pancardCell);
+
+            const addressCell = document.createElement('td');
+            addressCell.textContent = contact.address;
+            tr.appendChild(addressCell);
+
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function submitRecords() {
+        if (!csvRows || csvRows.length === 0) {
+            alert('No records to submit. Please upload a valid CSV file.');
+            return;
+        }
+
+        const headers = csvRows[0];
+        const paymentDateIndex = headers.findIndex(header => header.replace(/"/g, '').toLowerCase() === 'payment date');
+        const itemAmountIndex = headers.findIndex(header => header.replace(/"/g, '').toLowerCase() === 'item amount');
+        const paymentIdIndex = headers.findIndex(header => header.replace(/"/g, '').toLowerCase() === 'payment id');
+        const emailIndex = headers.findIndex(header => header.replace(/"/g, '').toLowerCase() === 'email');
+        const phoneIndex = headers.findIndex(header => header.replace(/"/g, '').toLowerCase() === 'phone');
+        const nameIndex = headers.findIndex(header => header.replace(/"/g, '').toLowerCase() === 'name');
+        const paymentStatusIndex = headers.findIndex(header => header.replace(/"/g, '').toLowerCase() === 'payment status');
+
+        const existingRecords = await DBHandler.fetchEntityRecord("razorpay", "paymentid", "", true);
+        const existingPaymentIds = existingRecords.map(record => record.paymentid);
+
+        const recordsToSubmit = csvRows.slice(1)
+            .filter(row => row[paymentStatusIndex]?.replace(/"/g, '').toLowerCase() === 'captured');
+
+        let recordCount = 0;
+
+        for (let record of recordsToSubmit) {
+            // const paymentDate = moment(record[paymentDateIndex]?.replace(/"/g, ''), "DD/MM/YYYY HH:mm:ss").toISOString();
+            const paymentDate = moment(record[paymentDateIndex]?.replace(/"/g, ''), "DD/MM/YYYY HH:mm:ss").format("YYYY-MM-DDTHH:mm:ss");
+
+
+            if (!paymentDate) {
+                console.warn(`Skipping record with missing or invalid payment date:`, record);
+                continue;
+            }
+
+            const phone = record[phoneIndex]?.replace(/"/g, '').slice(-10);
+            const contact = contactMap[phone] || { pancard: '', address: '' };
+
+            const formData = {
+                id: generateUUID(),
+                paymentdate: paymentDate,
+                itemamount: record[itemAmountIndex]?.replace(/"/g, ''),
+                paymentid: record[paymentIdIndex]?.replace(/"/g, ''),
+                email: record[emailIndex]?.replace(/"/g, ''),
+                phone: phone,
+                name: record[nameIndex]?.replace(/"/g, ''),
+                paymentdateonly: paymentDate, // Include full date and time
+                pancard: contact.pancard,
+                address: contact.address
+            };
+
+            if (!existingPaymentIds.includes(formData.paymentid)) {
+                await DBHandler.submitRecordData("razorpay", formData);
+                existingPaymentIds.push(formData.paymentid);
+            }
+
+            document.getElementById('loader').textContent = `Processing Record ${++recordCount} of ${recordsToSubmit.length}`;
+        }
+
+        alert('Records submitted successfully.');
+    }
+
+    async function updatePancardAndAddress() {
+        //const labContacts = await DBHandler.fetchEntityRecord("labcontact", "phonenumber, pancard, address", "", true);
+        
+        const missingRecords = await DBHandler.fetchEntityRecord("razorpay", "phone, id", "pancard='' OR address='' OR pancard IS NULL OR address IS NULL", true);
+
+        //const contactMap = labContacts.reduce((map, contact) => {
+        //    map[contact.phonenumber] = { pancard: contact.pancard, address: contact.address };
+        //    return map;
+        //}, {});
+
+        for (const record of missingRecords) {
+            const contact = contactMap[record.phone];
+            if (contact && contact.pancard && contact.address && contact.pancard != "" && contact.address != "") {
+                const updateData = {
+                    pancard: contact.pancard,
+                    address: contact.address
+                };
+
+                await DBHandler.submitRecordData("razorpay", updateData, record.id);
+            }
+        }
+
+        alert("Pancard and Address updated successfully for missing records.");
+    }
+
+    function generateUUID() {
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+            const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+            return v.toString(16);
+        });
+    }
+
+
+    document.addEventListener('DOMContentLoaded', loadContactDetails);
+
+    function onLoadRender() {
+        loadContactDetails();
+    }
+
+    onLoadRender();
+
+    // $(document).ready(async () => {
+    //    onLoadRender();
+    // });
+</script>

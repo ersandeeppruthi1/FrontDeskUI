@@ -1,0 +1,249 @@
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: sans-serif;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .screen {
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: #f0f0f0;
+            box-sizing: border-box;
+            padding: 1rem;
+        }
+
+        .active {
+            display: flex !important;
+        }
+
+        #filterScreen input,
+        #filterScreen select,
+        #filterScreen button {
+            margin: 10px;
+            padding: 0.75rem;
+            font-size: 1rem;
+            width: 80%;
+            max-width: 400px;
+        }
+
+        #newsCardScreen {
+            background: #000;
+            color: #fff;
+        }
+
+        #newsCard {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        .news-title {
+            font-size: 1.8rem;
+            color: #00bfff;
+            text-decoration: none;
+            word-break: break-word;
+            max-width: 100%;
+        }
+
+        .status-text {
+            font-size: 1rem;
+            color: #aaa;
+            margin-top: 2rem;
+        }
+    </style>
+
+    <!-- Filter Screen -->
+    <div id="filterScreen" class="screen active">
+        <input type="date" id="startDate">
+        <input type="date" id="endDate">
+
+
+
+
+
+
+
+
+
+        <select id="impactFilter">
+            <option value="">Blank</option>
+            <option value="Positive">Positive</option>
+            <option value="Negative">Negative</option>
+            <option value="Archive">Archive</option>
+            <option value="All">All</option>
+        </select>
+        <button onclick="startSwiping()">Start</button>
+    </div>
+
+    <!-- News Card Fullscreen -->
+
+
+    <div id="newsCardScreen" class="screen">
+        <div id="newsCard">
+            <a id="newsLink" href="#" target="_blank" class="news-title">Loading...</a>
+
+            <div id="statusText" class="status-text"></div>
+
+
+        </div>
+    </div>
+
+    <script>
+        let allNewsData = [];
+        let currentIndex = 0;
+
+        const archivePatterns = [
+            "etimes/bollywood/", "indiatimes.com/entertainment/",
+            "indiatimes.com/tv/news", "indiatimes.com/life-style/",
+            "indiatimes.com/astrology", "indiatimes.com/city/",
+            ".com/opinion", "indiatimes.com/sports/",
+            "indiatimes.com/videos", "economictimes.indiatimes.com/markets/stocks/stock-liveblog",
+            "com/magazines/panache"
+        ];
+
+        const link = document.getElementById('newsLink');
+        const statusText = document.getElementById('statusText');
+        const card = document.getElementById('newsCard');
+
+        function showNextNews() {
+            if (currentIndex >= allNewsData.length) {
+                link.innerText = "🎉 Done! No more news.";
+                link.href = "#";
+                statusText.innerText = "";
+                return;
+            }
+
+            const news = allNewsData[currentIndex];
+            link.innerText = news.title || "(No Title)";
+            link.href = news.url || "#";
+            statusText.innerText = "";
+        }
+
+        function applyImpact(impact) {
+            if (currentIndex >= allNewsData.length) return;
+
+            const news = allNewsData[currentIndex];
+            statusText.innerText = `Marked as ${impact}`;
+
+            DBHandler.submitRecordData("news", { impacttype: impact }, news.id, false)
+                .catch(err => console.error("Failed to update:", err));
+
+            currentIndex++;
+            setTimeout(showNextNews, 200);
+        }
+
+        // Touch swipe handling
+        let startX = 0, startY = 0;
+
+        card.addEventListener("touchstart", (e) => {
+            startX = e.touches[0].clientX;
+            startY = e.touches[0].clientY;
+        });
+
+        card.addEventListener("touchend", (e) => {
+            const dx = e.changedTouches[0].clientX - startX;
+            const dy = e.changedTouches[0].clientY - startY;
+
+            const absX = Math.abs(dx);
+            const absY = Math.abs(dy);
+
+            if (Math.max(absX, absY) < 50) return; // ignore small movements
+
+            if (absX > absY) {
+                dx > 0 ? applyImpact("Positive") : applyImpact("Negative"); // horizontal swipe
+            } else {
+                dy < 0 ? applyImpact("Archive") : (currentIndex++, showNextNews()); // vertical swipe
+            }
+        });
+
+        // Optional: Arrow keys for desktop testing
+        document.addEventListener("keydown", function (e) {
+            switch (e.key) {
+                case "ArrowRight": applyImpact("Positive"); break;
+                case "ArrowLeft": applyImpact("Negative"); break;
+                case "ArrowUp": applyImpact("Archive"); break;
+                case "ArrowDown": currentIndex++; showNextNews(); break;
+            }
+        });
+
+        function startSwiping() {
+            const startDate = document.getElementById("startDate").value;
+            const endDate = document.getElementById("endDate").value;
+            const impactFilter = document.getElementById("impactFilter").value;
+
+            if (!startDate || !endDate) {
+                alert("Please select both start and end dates.");
+                return;
+            }
+
+            const filterParts = [
+                `publicationdate >= '${startDate}'`,
+                `publicationdate <= '${endDate}'`
+            ];
+
+            if (impactFilter === "") {
+                filterParts.push(`(impacttype IS NULL OR impacttype = '')`);
+            } else if (impactFilter !== "All") {
+                filterParts.push(`impacttype = '${impactFilter}'`);
+            }
+
+            const filter = filterParts.join(" AND ");
+
+            DBHandler.fetchEntityRecord("news", "id, title, url, impacttype", filter, true)
+                .then(records => {
+                    allNewsData = records.filter(news => {
+                        const shouldArchive = !news.impacttype &&
+                            archivePatterns.some(pattern => news.url.includes(pattern));
+                        if (shouldArchive) {
+                            DBHandler.submitRecordData("news", { impacttype: "Archive" }, news.id, false);
+                            return false; // don't include archived in swipe
+                        }
+                        return true;
+                    });
+
+                    if (!allNewsData.length) {
+                        alert("No news found.");
+                        return;
+                    }
+
+                    // Show card screen
+                    document.getElementById("filterScreen").classList.remove("active");
+                    document.getElementById("newsCardScreen").classList.add("active");
+
+                    currentIndex = 0;
+                    showNextNews();
+                })
+                .catch(err => {
+                    console.error("Error fetching news:", err);
+                    alert("Failed to load news.");
+                });
+        }
+
+        function onLoadRender() {
+            const today = new Date();
+            const startDate = new Date(today);
+            const endDate = new Date(today);
+            startDate.setDate(today.getDate() - 2);
+            endDate.setDate(today.getDate() + 1);
+
+            document.getElementById("startDate").value = startDate.toISOString().split("T")[0];
+            document.getElementById("endDate").value = endDate.toISOString().split("T")[0];
+        }
+
+        onLoadRender();
+        //$(document).ready(() => onLoadRender());
+    </script>

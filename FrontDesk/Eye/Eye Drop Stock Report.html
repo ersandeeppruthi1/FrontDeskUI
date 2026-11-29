@@ -1,0 +1,103 @@
+    <div class="container body-content">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+        <div class="container mt-4">
+            <form>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="startDate" class="form-label">Start Date</label>
+                        <input type="date" class="form-control" id="startDate" onchange="refreshGrid()">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="endDate" class="form-label">End Date</label>
+                        <input type="date" class="form-control" id="endDate" onchange="refreshGrid()">
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div id="patienDetailInfoFull">
+            <div id="searchAndActionsContainer"></div>
+            <table class="table table-bordered" id="tableBody">
+                <thead id="headingrow"></thead>
+                <tbody></tbody>
+            </table>
+
+        </div>
+    </div>
+
+    <script>
+        let beltCache = [];
+
+        async function refreshGrid() {
+            const startDate = document.getElementById("startDate").value;
+            const endDate = document.getElementById("endDate").value;
+
+            let filterCondition = `purchasedate >= '${startDate}' AND purchasedate <= '${endDate}'`;
+
+            const data = await DBHandler.fetchEntityRecords(
+                'frontdeskstockitemin',
+                '*',
+                'createdon',
+                'desc',
+                filterCondition,
+                true
+            );
+
+            beltCache = data;
+            renderBeltTable();
+        }
+
+        function renderBeltTable() {
+            const thead = document.querySelector("#tableBody thead");
+            thead.innerHTML = `
+                <thead>
+                    <th>Belt</th>
+                    <th>Quantity</th>
+                    <th>Price</th>
+                    <th>Expiry Date</th>
+                    <th>Bill Date</th>
+                    <th>Payment Type</th>
+                </thead>
+            `;
+
+            const tbody = document.querySelector("#tableBody tbody");
+            tbody.innerHTML = "";
+
+            let totalAmount = 0;
+
+            beltCache.forEach(item => {
+                let amount = parseFloat(item.amount) ||
+                    (parseFloat(item.itemstock) * parseFloat(item.price));
+                totalAmount += amount;
+
+                const row = `
+                    <tr>
+                        <td>${item.stockitemname || ""}</td>
+                        <td>${item.itemstock || 0}</td>
+                        <td>${(parseFloat(item.price) || 0).toFixed(2)}</td>
+                        <td>${item.expiry ? formatDateInGrid(item.expiry) : ""}</td>
+                        <td>${item.purchasedate ? formatDateInGrid(item.purchasedate) : ""}</td>
+                        <td>${item.paymenttype || "Unknown"}</td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+
+            if (!tbody.innerHTML) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center">No records found</td></tr>`;
+            }
+        }
+
+        function initializePage() {
+            $("#startDate").val(getDefaultValue('currentMonthStartDate'));
+            $("#endDate").val(getDefaultValue('currentMonthEndDate'));
+
+            createSearchAndActions('searchAndActionsContainer');
+            refreshGrid();
+        }
+
+        $(document).ready(() => {
+            initializePage();
+        });
+    </script>

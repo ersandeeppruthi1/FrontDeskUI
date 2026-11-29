@@ -1,0 +1,365 @@
+<div class="container2 mt-4">
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <label>Start Date</label>
+            <input type="text" id="startDate" />
+        </div>
+        <div class="col-md-3">
+            <label>End Date</label>
+            <input type="text" id="endDate" />
+        </div>
+    </div>
+
+    <div id="vastuBillGrid"></div>
+</div>
+
+<script>
+
+    let vastuBillGrid;
+    let startDatePicker;
+    let endDatePicker;
+
+    function toSqlDate(d) {
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function initVastuBillGrid() {
+        ej.grids.Grid.Inject(
+            ej.grids.Page,
+            ej.grids.Sort,
+            ej.grids.Filter,
+            ej.grids.Toolbar,
+            ej.grids.ExcelExport,
+            ej.grids.PdfExport,
+            ej.grids.ColumnChooser
+        );
+
+        vastuBillGrid = new ej.grids.Grid({
+            dataSource: [],
+            allowPaging: true,
+            allowSorting: true,
+            allowFiltering: true,
+            filterSettings: { type: 'Excel' },
+            showColumnChooser: true,
+            allowExcelExport: true,
+            allowPdfExport: true,
+            pageSettings: { pageSize: 10 },
+            sortSettings: { columns: [{ field: 'billdate', direction: 'Descending' }] },
+
+            toolbar: [
+                'Search',
+                'ColumnChooser',
+                { prefixIcon: 'e-icons e-excelexport', tooltipText: 'Export Excel', id: 'excelExport' },
+                { prefixIcon: 'e-icons e-pdfexport', tooltipText: 'Export PDF', id: 'pdfExport' },
+                { prefixIcon: 'e-icons e-refresh', tooltipText: 'Refresh', id: 'refreshGrid' }
+            ],
+
+            columns: [
+                {
+                    headerText: '', width: 60, textAlign: 'Center',
+                    allowSorting: false, allowFiltering: false, showInColumnChooser: false,
+                    template: '<button type="button" class="btn btn-sm btn-link pdf-btn" title="Download PDF" data-id="${id}"><span class="e-icons e-pdfexport"></span></button>'
+                },
+                { field: 'billid', headerText: 'Vastu Bill', width: 150 },
+                {
+                    field: 'billdate', headerText: 'Bill Date', type: 'date',
+                    format: { type: 'date', format: 'dd/MMM/yyyy' }, width: 140
+                },
+                { field: 'totalamount', headerText: 'Total Amount', width: 150, textAlign: 'Right', format: 'N2' },
+                { field: 'customer', headerText: 'Customer', width: 200 },
+                { field: 'pendingamount', headerText: 'Pending Amount', width: 150, textAlign: 'Right', format: 'N2' },
+                { field: 'depositamount', headerText: 'Deposit Amount', width: 150, textAlign: 'Right', format: 'N2', visible: false },
+                { field: 'balance', headerText: 'Balance', width: 130, textAlign: 'Right', format: 'N2', visible: false },
+                { field: 'name', headerText: 'Name', width: 180, visible: false },
+                {
+                    field: 'createdon', headerText: 'Created On', type: 'date',
+                    format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' }, width: 160, visible: false
+                },
+                { field: 'id', visible: false }
+            ],
+
+            toolbarClick: function (args) {
+
+                if (args.item.id === 'excelExport') {
+                    vastuBillGrid.excelExport({
+                        fileName: `VastuBills_${new Date().getTime()}.xlsx`,
+                        exportType: 'AllPages'
+                    });
+                }
+
+                if (args.item.id === 'pdfExport') {
+                    vastuBillGrid.pdfExport({
+                        fileName: `VastuBills_${new Date().getTime()}.pdf`,
+                        pageOrientation: 'Landscape'
+                    });
+                }
+
+                if (args.item.id === 'refreshGrid') {
+                    loadVastuBills();
+                }
+            }
+        });
+
+        vastuBillGrid.appendTo('#vastuBillGrid');
+    }
+
+    function initDatePickers() {
+        ej.base.enableRipple(true);
+
+        const today = new Date();
+
+        startDatePicker = new ej.calendars.DatePicker({
+            value: new Date(today.getFullYear(), today.getMonth(), 1),
+            format: 'dd/MMM/yyyy',
+            placeholder: 'Start Date',
+            change: loadVastuBills
+        });
+        startDatePicker.appendTo('#startDate');
+
+        endDatePicker = new ej.calendars.DatePicker({
+            value: today,
+            format: 'dd/MMM/yyyy',
+            placeholder: 'End Date',
+            change: loadVastuBills
+        });
+        endDatePicker.appendTo('#endDate');
+    }
+
+    async function loadVastuBills() {
+        const start = startDatePicker.value;
+        const end = endDatePicker.value;
+
+        if (start && end && start > end) {
+            vastuBillGrid.dataSource = [];
+            return alert("Start date cannot be after end date");
+        }
+
+        const conditions = [];
+        if (start) conditions.push(`billdate >= '${toSqlDate(start)}'`);
+        if (end) conditions.push(`billdate <= '${toSqlDate(end)}'`);
+
+        vastuBillGrid.showSpinner();
+
+        try {
+            const data = await DBHandler.fetchEntityRecords(
+                'vastubill',
+                'id,billid,billdate,customer,name,totalamount,depositamount,pendingamount,balance,createdon',
+                'billdate',
+                'desc',
+                conditions.join(' AND ')
+            ) || [];
+
+            vastuBillGrid.dataSource = data.map(r => ({
+                ...r,
+                billdate: r.billdate ? new Date(r.billdate) : null,
+                createdon: r.createdon ? new Date(r.createdon) : null,
+                totalamount: parseFloat(r.totalamount || 0),
+                depositamount: parseFloat(r.depositamount || 0),
+                pendingamount: parseFloat(r.pendingamount || 0),
+                balance: parseFloat(r.balance || 0)
+            }));
+        } finally {
+            vastuBillGrid.hideSpinner();
+        }
+    }
+
+    $(document).ready(() => {
+        initVastuBillGrid();
+        initDatePickers();
+        loadVastuBills();
+
+        $('#vastuBillGrid').on('click', '.pdf-btn', function () {
+            downloadBillPdf($(this).attr('data-id'));
+        });
+
+        // Preload pdfMake once the page has fully loaded
+        if (document.readyState === 'complete') {
+            setTimeout(() => ensurePdfMake().catch(console.warn), 0);
+        } else {
+            $(window).one('load', () => ensurePdfMake().catch(console.warn));
+        }
+    });
+
+    const indianFormatter = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function formatBillDate(raw) {
+        if (!raw) return '';
+        const d = new Date(raw);
+        return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+    }
+
+    function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = src;
+            s.onload = resolve;
+            s.onerror = () => reject(new Error('Failed to load ' + src));
+            document.head.appendChild(s);
+        });
+    }
+
+    let pdfMakePromise = null;
+
+    function ensurePdfMake() {
+        if (!pdfMakePromise) {
+            pdfMakePromise = loadPdfMake().catch(err => { pdfMakePromise = null; throw err; });
+        }
+        return pdfMakePromise;
+    }
+
+    // Runs the library in its own CommonJS scope so page globals (pdfMake, define, module) cannot interfere
+    async function loadPdfMake() {
+        // The app's own copy is tried first; the CDN is only a fallback
+        const bases = ['/css/Default/', 'https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/'];
+        let lastError;
+
+        for (const base of bases) {
+            try {
+                return await loadPdfMakeFrom(base);
+            } catch (err) {
+                lastError = err;
+            }
+        }
+        throw lastError;
+    }
+
+    async function loadPdfMakeFrom(base) {
+        const [libCode, vfsCode] = await Promise.all([
+            fetch(base + 'pdfmake.min.js').then(r => { if (!r.ok) throw new Error('pdfmake download failed'); return r.text(); }),
+            fetch(base + 'vfs_fonts.js').then(r => { if (!r.ok) throw new Error('vfs_fonts download failed'); return r.text(); })
+        ]);
+
+        const libModule = { exports: {} };
+        new Function('module', 'exports', 'define', libCode)(libModule, libModule.exports, undefined);
+        const pm = libModule.exports;
+
+        if (!pm || typeof pm.createPdf !== 'function') {
+            throw new Error('pdfMake library could not be loaded');
+        }
+
+        const holder = { pdfMake: pm };
+        const vfsModule = { exports: {} };
+        new Function('module', 'exports', 'define', 'pdfMake', vfsCode).call(holder, vfsModule, vfsModule.exports, undefined, pm);
+        if (!pm.vfs) {
+            const ex = vfsModule.exports;
+            pm.vfs = (holder.pdfMake && holder.pdfMake.vfs) || (ex && ex.pdfMake && ex.pdfMake.vfs) || ex;
+        }
+
+        return pm;
+    }
+
+    async function downloadBillPdf(billId) {
+        const headers = ["Item Name", "Price", "Quantity", "Total Price"];
+        const tableData = [];
+        const footerRow = [];
+        let totalAmount = 0.0;
+
+        const footerLine = text => [{ text, colSpan: 4, alignment: 'right', bold: true }, {}, {}, {}];
+
+        try {
+            showLoader();
+            const pdfMakeLib = await ensurePdfMake();
+
+            const [bills, items, deposits] = await Promise.all([
+                DBHandler.fetchEntityRecords('vastubill', '*', 'id', 'asc', `id = '${billId}'`, false, 1),
+                DBHandler.fetchEntityRecords(
+                    'vastubillitem',
+                    'vastuitem.name AS itemname,vastubillitem.price,vastubillitem.quantity,vastubillitem.totalprice',
+                    'vastubillitem.createdon', 'asc',
+                    `vastubillitem.vastubillid = '${billId}'`,
+                    true, 0,
+                    'LEFT JOIN vastuitem ON vastuitem.id = vastubillitem.itemid'
+                ),
+                DBHandler.fetchEntityRecords(
+                    'vastubilldepositamount',
+                    'vastubilldepositamount.*',
+                    'createdon', 'desc',
+                    `vastubilldepositamount.vastubillid = '${billId}'`
+                )
+            ]);
+
+            const billRecord = bills && bills[0];
+            if (!billRecord) {
+                hideLoader();
+                return alert('Bill not found');
+            }
+
+            const formattedBillDate = formatBillDate(billRecord.billdate);
+            const customerName = billRecord.customer || '';
+            const fileName = `${billRecord.billid}-${formattedBillDate}-${customerName}`.replace(/[\\/:*?"<>|]/g, '_');
+
+            (items || []).forEach(item => {
+                tableData.push([
+                    item.itemname || "N/A",
+                    { text: indianFormatter.format(parseFloat(item.price || 0)), alignment: 'right' },
+                    { text: indianFormatter.format(parseFloat(item.quantity || 0)), alignment: 'right' },
+                    { text: indianFormatter.format(parseFloat(item.totalprice || 0)), alignment: 'right' }
+                ]);
+                totalAmount += parseFloat(item.totalprice || 0);
+            });
+
+            footerRow.push(footerLine(`This Bill Amount: ${indianFormatter.format(totalAmount)}`));
+
+            const balance = parseFloat(billRecord.balance || 0);
+            if (balance > 0) {
+                totalAmount += balance;
+                footerRow.push(footerLine(`Balance from previous Bills: ${indianFormatter.format(balance)}`));
+                footerRow.push(footerLine(`Total Bill: ${indianFormatter.format(totalAmount)}`));
+            }
+
+            (deposits || []).forEach(item => {
+                const depositAmount = parseFloat(item.depositamount || 0);
+                const comment = item.comment ? ` ${item.comment}` : '';
+                footerRow.push(footerLine(`${item.paymenttype} received on ${formatBillDate(item.date)}${comment}: ${indianFormatter.format(depositAmount)}`));
+                totalAmount -= depositAmount;
+            });
+
+            footerRow.push(footerLine(`Total Balance: ${indianFormatter.format(totalAmount)}`));
+
+            const docDefinition = {
+                content: [
+                    { text: 'Vastu Bill', style: 'header' },
+                    { text: `Bill Date: ${formattedBillDate}`, style: 'boldText', margin: [0, 10, 0, 10] },
+                    { text: `Customer Name: ${customerName}`, style: 'boldText', margin: [0, 0, 0, 10] },
+                    {
+                        table: {
+                            headerRows: 1,
+                            widths: ['50%', '15%', '15%', '20%'],
+                            body: [
+                                headers.map(h => ({ text: h, style: 'tableHeader' })),
+                                ...tableData,
+                                ...footerRow
+                            ]
+                        },
+                        layout: {
+                            hLineWidth: () => 1,
+                            vLineWidth: () => 1,
+                            hLineColor: () => '#000000',
+                            vLineColor: () => '#000000'
+                        }
+                    }
+                ],
+                styles: {
+                    header: { fontSize: 18, bold: true, marginBottom: 10, alignment: 'center' },
+                    boldText: { fontSize: 12, bold: true },
+                    tableHeader: { bold: true, fontSize: 12, fillColor: '#4CAF50', color: 'white', alignment: 'center' }
+                }
+            };
+
+            hideLoader();
+            pdfMakeLib.createPdf(docDefinition).download(`${fileName}.pdf`);
+        } catch (error) {
+            hideLoader();
+            console.error("Error exporting to PDF:", error);
+            alert("An error occurred while exporting to PDF. Please try again.");
+        }
+    }
+
+</script>
+
+<style>
+    #vastuBillGrid_toolbarItems {
+        height: 10px !important;
+    }
+</style>

@@ -1,0 +1,116 @@
+    <div>
+        <h2 class="text-center">Search Patient</h2>
+        <div class="row mb-3">
+            <div class="col-md-12">
+                <label for="searchInput" class="form-label">Search by Name, UHID, or Phone Number</label>
+                <input type="text" id="searchInput" class="form-control" placeholder="Enter Patient Name, UHID, or Phone Number" oninput="searchAppointments()">
+            </div>
+        </div>
+
+        <button class="btn btn-primary" onclick="searchAppointments()">Search</button>
+        <button class="btn btn-primary"
+                onclick="window.location.href='/main.html?type=html&webresourceid=535e986e-847a-4091-b1b6-a03587b6bd06'">
+            Add New Patient
+        </button>
+
+
+
+        <h3 class="mt-4">Appointment Details</h3>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Phone Number</th>
+                    <th>Age</th>
+                    <th>UHID</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="appointmentResults">
+                <tr><td colspan="5" class="text-center">No results found</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        var patientList = [];
+
+        function searchAppointments() {
+            var tableBody = $("#appointmentResults");
+
+            let searchTerm = $("#searchInput").val().trim().toLowerCase();
+            
+					   
+
+            var newPatientList = patientList.filter(p =>
+                (p.name && p.name.toLowerCase().includes(searchTerm)) ||
+                (p.phonenumber && String(p.phonenumber).toLowerCase().includes(searchTerm)) ||
+                (p.uhid && p.uhid.toLowerCase().includes(searchTerm))
+            );
+
+            debugger;
+            if (searchTerm === "") {
+                // If searchTerm is empty, take only the first 10 results
+                newPatientList = patientList.slice(0, 10);
+            }
+
+            tableBody.empty();
+
+            if (newPatientList.length === 0) {
+                tableBody.append("<tr><td colspan='5' class='text-center'>No Records Found</td></tr>");
+                return;
+            }
+
+            newPatientList.forEach(appt => {
+                let row = `<tr>
+                                               <td style="display:none">${appt.id}</td>
+                                               <td>${appt.name}</td>
+                                               <td>${appt.phonenumber}</td>
+                                               <td>${appt.age}</td>
+                                               <td>${appt.uhid}</td>
+                                               <td>
+                                                   <button class="btn btn-sm btn-warning" onclick="editAppointment('${appt.id}')">Detail</button>
+                                               </td>
+                                           </tr>`;
+                tableBody.append(row);
+            });
+        }
+
+
+        function editAppointment(id) {
+            window.location.href = "/main.html?type=html&webresourceid=535e986e-847a-4091-b1b6-a03587b6bd06&id=" + id;
+        }
+
+
+        function loadAppointments(patientId) {
+            let filter = "patientid='" + patientId + "'";
+            DBHandler.fetchEntityRecords("dentalappointment", "*", "modifiedon", "desc", filter)
+                .then(appointments => {
+
+                })
+                .catch(error => {
+                    alert("Error fetching appointments: " + error.message);
+                    console.error(error);
+                });
+        }
+
+        function dataLoad() {
+            DBHandler.fetchEntityRecord("dentaldetails", "id, name,phonenumber,uhid,age", "")
+                .then(records => {
+                    patientList = records;
+                    searchAppointments();
+                });
+        }
+
+        function onLoadRender() {
+            dataLoad();
+        }
+
+        //onLoadRender()
+
+        $(document).ready(async () => {
+            await onLoadRender();
+        });
+
+
+    </script>

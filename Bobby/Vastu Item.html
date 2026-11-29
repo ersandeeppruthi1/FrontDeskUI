@@ -1,0 +1,213 @@
+<div class="container2 mt-4">
+    <div id="vastuItemGrid"></div>
+</div>
+
+<div class="modal fade" id="vastuItemModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title">Add Vastu Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+                <form id="vastuItemForm">
+                    <div class="row g-3">
+                        <div class="col-md-12">
+                            <label>Name <span class="text-danger">*</span></label>
+                            <input type="text" id="vi_name" class="form-control" />
+                        </div>
+                        <div class="col-md-6">
+                            <label>Price</label>
+                            <input type="number" id="vi_price" class="form-control" step="0.01" min="0" />
+                        </div>
+                        <div class="col-md-6">
+                            <label>Quantity</label>
+                            <input type="number" id="vi_quantity" class="form-control" step="0.01" min="0" />
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="saveVastuItem()">Save</button>
+                <button class="btn btn-success" onclick="saveAndNewVastuItem()">Save & New</button>
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+    let vastuItemGrid;
+    let editingVastuItemId = null;
+
+    function initVastuItemGrid() {
+        ej.grids.Grid.Inject(
+            ej.grids.Page,
+            ej.grids.Sort,
+            ej.grids.Filter,
+            ej.grids.Toolbar,
+            ej.grids.ExcelExport,
+            ej.grids.PdfExport,
+            ej.grids.ColumnChooser
+        );
+
+        vastuItemGrid = new ej.grids.Grid({
+            dataSource: [],
+            allowPaging: true,
+            allowSorting: true,
+            allowFiltering: true,
+            filterSettings: { type: 'Excel' },
+            showColumnChooser: true,
+            allowExcelExport: true,
+            allowPdfExport: true,
+            pageSettings: { pageSize: 10 },
+
+            toolbar: [
+                'Search',
+                'ColumnChooser',
+                { prefixIcon: 'e-icons e-excelexport', tooltipText: 'Export Excel', id: 'excelExport' },
+                { prefixIcon: 'e-icons e-pdfexport', tooltipText: 'Export PDF', id: 'pdfExport' },
+                { prefixIcon: 'e-icons e-refresh', tooltipText: 'Refresh', id: 'refreshGrid' },
+                { text: 'New', prefixIcon: 'e-icons e-plus', id: 'newItem' },
+                { text: 'Edit', prefixIcon: 'e-icons e-edit', id: 'editItem' },
+                { text: 'Delete', prefixIcon: 'e-icons e-delete', id: 'deleteItem' }
+            ],
+
+            columns: [
+                { type: 'checkbox', width: 50 },
+                { field: 'name', headerText: 'Name', width: 250 },
+                { field: 'price', headerText: 'Price', width: 150, textAlign: 'Right', format: 'N2' },
+                { field: 'quantity', headerText: 'Quantity', width: 150, textAlign: 'Right', format: 'N2' },
+                {
+                    field: 'createdon', headerText: 'Created On', type: 'date',
+                    format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' }, width: 160, visible: false
+                },
+                {
+                    field: 'modifiedon', headerText: 'Modified On', type: 'date',
+                    format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' }, width: 160, visible: false
+                },
+                { field: 'id', visible: false }
+            ],
+
+            toolbarClick: async function (args) {
+
+                if (args.item.id === 'excelExport') {
+                    vastuItemGrid.excelExport({
+                        fileName: `VastuItems_${new Date().getTime()}.xlsx`,
+                        exportType: 'AllPages'
+                    });
+                }
+
+                if (args.item.id === 'pdfExport') {
+                    vastuItemGrid.pdfExport({
+                        fileName: `VastuItems_${new Date().getTime()}.pdf`,
+                        pageOrientation: 'Landscape'
+                    });
+                }
+
+                if (args.item.id === 'refreshGrid') {
+                    loadVastuItems();
+                }
+
+                if (args.item.id === 'newItem') {
+                    editingVastuItemId = null;
+                    document.getElementById('vastuItemForm').reset();
+                    document.querySelector('#vastuItemModal .modal-title').innerText = "Add Vastu Item";
+                    new bootstrap.Modal(vastuItemModal, { focus: false }).show();
+                }
+
+                if (args.item.id === 'editItem') {
+                    editVastuItem();
+                }
+
+                if (args.item.id === 'deleteItem') {
+                    const selected = vastuItemGrid.getSelectedRecords();
+                    if (!selected.length) return alert("Select record(s)");
+
+                    if (!confirm(`Delete ${selected.length} item(s)?`)) return;
+
+                    const ids = selected.map(r => r.id);
+                    await deleteRecordData('vastuitem', ids, true, true);
+                    loadVastuItems();
+                }
+            }
+        });
+
+        vastuItemGrid.appendTo('#vastuItemGrid');
+    }
+
+    async function loadVastuItems() {
+        const data = await DBHandler.fetchEntityRecords(
+            'vastuitem',
+            'id,name,price,quantity,createdon,modifiedon',
+            'name',
+            'asc'
+        );
+
+        vastuItemGrid.dataSource = data || [];
+    }
+
+    function editVastuItem() {
+        const selected = vastuItemGrid.getSelectedRecords();
+        if (selected.length !== 1) return alert("Select one record to edit");
+
+        const r = selected[0];
+        editingVastuItemId = r.id;
+
+        document.getElementById('vi_name').value = r.name || '';
+        document.getElementById('vi_price').value = r.price ?? '';
+        document.getElementById('vi_quantity').value = r.quantity ?? '';
+        document.querySelector('#vastuItemModal .modal-title').innerText = "Edit Vastu Item";
+
+        new bootstrap.Modal(vastuItemModal, { focus: false }).show();
+    }
+
+    async function saveVastuItem(closeModal = true) {
+        const name = document.getElementById('vi_name').value.trim();
+        if (!name) return alert("Name is required");
+
+        const price = document.getElementById('vi_price').value;
+        const quantity = document.getElementById('vi_quantity').value;
+
+        await DBHandler.submitRecordData('vastuitem', {
+            name: name,
+            price: price === '' ? null : price,
+            quantity: quantity === '' ? null : quantity
+        }, editingVastuItemId, false);
+
+        if (closeModal) {
+            bootstrap.Modal.getInstance(vastuItemModal).hide();
+        }
+
+        loadVastuItems();
+    }
+
+    async function saveAndNewVastuItem() {
+        await saveVastuItem(false);
+
+        editingVastuItemId = null;
+        document.getElementById('vastuItemForm').reset();
+        document.querySelector('#vastuItemModal .modal-title').innerText = "Add Vastu Item";
+        document.getElementById('vi_name').focus();
+    }
+
+    $(document).ready(() => {
+        initVastuItemGrid();
+        loadVastuItems();
+
+        $('#vastuItemModal').on('shown.bs.modal', function () {
+            $(document).off('focusin.modal');
+        });
+    });
+
+</script>
+
+<style>
+    #vastuItemGrid_toolbarItems {
+        height: 10px !important;
+    }
+</style>

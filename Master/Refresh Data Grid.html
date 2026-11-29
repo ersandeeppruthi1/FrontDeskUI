@@ -1,0 +1,19 @@
+<script>
+    function loadDataonLoad() {
+        var newToken = generateGuid();
+        document.cookie = `DataToken=${newToken}; max-age=${30 * 24 * 60 * 60}; path=/; SameSite=None; Secure`;
+        if (document.referrer) {
+            window.location.href = document.referrer; // go to the previous page
+        } else {
+            window.history.back(); // fallback if no referrer
+        }
+    }
+        
+    loadDataonLoad();
+
+    //$(document).ready(async () => {
+    //    loadDataonLoad();
+    //});
+
+
+</script>

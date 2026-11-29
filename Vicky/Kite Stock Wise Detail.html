@@ -1,0 +1,317 @@
+ <button id="KTlogin" onclick="KTLogin()">KT Login</button>
+ <button id="KTlogin" onclick="handleSaveTodayDataWithPrompt()">Save Today Data</button>
+
+ <div class="mb-3">
+     <label for="slogname" class="form-label">Name:</label>
+     <select id="slogname" class="form-select"></select>
+ </div>
+
+ <div class="mb-3 d-flex align-items-center">
+     <i class="fa fa-chevron-left me-2" onclick="handleLeftIconClick()"></i>
+     <input type="date" id="dateSelect" value="2022-01-01" class="form-control" onchange="handleDateChange()">
+     <i class="fa fa-chevron-right ms-2" onclick="handleRightIconClick()"></i>
+ </div>
+
+ <div class="mb-3">
+     <label for="time" class="form-label">Time:</label>
+     <select id="time" class="form-select"></select>
+ </div>
+
+ <div id="resultsContainer"></div>
+ <div id="candleChart" style="height:400px;"></div>
+
+ <script>
+     let instrumentList = [], slogNameList = [], slogNameDataTotalList = [], latestCandles = [], currentSlogName = "", lwChart, lwSeries;
+
+     function KTLogin() {
+         let token = prompt("Please enter your token:", "");
+         if (!token) return;
+
+         const payloadToPass = {
+             ColumnValues: { appcode: token },
+         };
+
+         executeCustomLogic("NewsFetcher.dll", "KiteGetToken", payloadToPass)
+             .then(data => {
+                 document.cookie = `KTToken=${data.Message}; path=/;`;
+                 alert("Token saved. Closing dialog.");
+             })
+             .catch(err => console.error("Error:", err));
+     }
+
+     async function SaveTodayData(date) {
+         const token = getCookie("KTToken");
+         if (!token) throw new Error("KTToken not found in cookies.");
+
+         const payload = {
+             ColumnValues: {
+                 token: token,
+                 date: date // pass selected date
+             }
+         };
+
+         try {
+             const data = await executeCustomLogic("NewsFetcher.dll", "KiteOptionDataPlugin", payload);
+             if (data && data.Data) {
+                 const jsonData = typeof data.Data === "string" ? JSON.parse(data.Data) : data.Data;
+                 return jsonData.data?.candles?.slice().reverse() || [];
+             } else {
+                 throw new Error("No data returned from KiteGetHistoricalData.");
+             }
+         } catch (err) {
+             console.error("Error fetching Kite data:", err);
+             throw err;
+         }
+     }
+
+     async function handleSaveTodayDataWithPrompt() {
+         const today = new Date().toISOString().split("T")[0]; // yyyy-mm-dd
+         const date = prompt("", today);
+
+         if (!date) {
+             alert("Date is required.");
+             return;
+         }
+
+         try {
+             const candles = await SaveTodayData(date);
+             console.log("Fetched candles:", candles);
+             // Do something with the data (e.g., render or save)
+         } catch (err) {
+             alert("Error: " + err.message);
+         }
+     }
+
+
+
+     
+
+     function handleLeftIconClick() {
+         let dateValue = $('#dateSelect').val();
+         let currentMoment = moment(dateValue, "YYYY-MM-DD").subtract(1, 'day');
+         $('#dateSelect').val(currentMoment.format("YYYY-MM-DD"));
+         let formattedDate = currentMoment.format("DD-MMM-YYYY");
+         let result = slogNameDataTotalList.filter(p =>
+             moment(p.broadCastDate, "DD-MMM-YYYY HH:mm:ss").format("DD-MMM-YYYY") === formattedDate
+         );
+         handleDateChange();
+         //if (result.length === 0) handleLeftIconClick();
+     }
+
+     function handleRightIconClick() {
+         let dateValue = $('#dateSelect').val();
+         let currentMoment = moment(dateValue, "YYYY-MM-DD").add(1, 'day');
+         $('#dateSelect').val(currentMoment.format("YYYY-MM-DD"));
+         let formattedDate = currentMoment.format("DD-MMM-YYYY");
+         let result = slogNameDataTotalList.filter(p =>
+             moment(p.broadCastDate, "DD-MMM-YYYY HH:mm:ss").format("DD-MMM-YYYY") === formattedDate
+         );
+         handleDateChange();
+     }
+
+     function handleDateChange() {
+         loadSlogNameChange($('#slogname').val());
+     }
+
+     function loadDropdown() {
+         var filter = " ";
+         slognameDropdown = $('#slogname');
+         DBHandler.fetchEntityRecord("nseslogname", "nseslogname.id, nseslogname.companyname, nseslogname.industry, nseslogname.slogname, nseslogname.dataneedtosync,nseslogname.ktinstreumentid", filter, true)
+             .then(records => {
+                 slognameDropdown.empty().append('<option value="">Select Name</option>');
+                 records.forEach(row => {
+                     slognameDropdown.append(`<option value="${row.slogname}">${row.slogname}--${row.slogname}</option>`);
+                 });
+                 slogNameList = records;
+                 slognameDropdown.val("AXISBANK").trigger('change').select2();
+             });
+
+         slognameDropdown.on('change', () => {
+             const valueofSlog = slognameDropdown.val();
+             if (valueofSlog) loadSlogNameChange(valueofSlog);
+         });
+     }
+
+     async function loadSlogNameChange(valueofSlog) {
+         const selectedDate = $('#dateSelect').val(); // Get date from textbox
+         if (!selectedDate) {
+             console.warn("Date not selected.");
+             return;
+         }
+
+         const fromTime = selectedDate;
+         const toDate = selectedDate;
+
+         try {
+             const candles = await getKiteData(fromTime, toDate, valueofSlog, 'minute');
+             latestCandles = candles;
+             currentSlogName = valueofSlog;
+
+             populateTimeDropdown(candles);
+         } catch (err) {
+             console.error("Error loading candle data:", err);
+         }
+     }
+
+
+     function populateTimeDropdown(candles) {
+         const timeDropdown = $('#time');
+         timeDropdown.empty().append('<option value="">Select Time</option>');
+
+         const addedTimes = new Set();
+         let firstTime = null;
+
+         candles.slice().reverse().forEach(candle => {
+             const timeStr = dayjs(candle[0]).format('HH:mm');
+             if (!addedTimes.has(timeStr)) {
+                 if (!firstTime) firstTime = timeStr;
+                 timeDropdown.append(`<option value="${timeStr}">${timeStr}</option>`);
+                 addedTimes.add(timeStr);
+             }
+         });
+
+         if (firstTime) {
+             timeDropdown.val(firstTime).trigger('change'); // ✅ trigger onchange
+         }
+     }
+
+
+     $('#time').on('change', function () {
+         const selectedTime = $(this).val();
+         if (selectedTime && latestCandles.length > 0) {
+             const filteredRows = latestCandles.filter(p =>
+                 dayjs(p[0]).format('HH:mm') <= selectedTime
+             );
+             renderCandleChart(filteredRows, currentSlogName);
+         }
+     });
+
+     async function getKiteData(toDate, fromDate, symbol, interval = 'day') {
+         const instrument = instrumentList.find(c => c.tradingsymbol === symbol);
+         if (!instrument) throw new Error(`Instrument for symbol ${symbol} not found.`);
+
+         const token = getCookie("KTToken");
+         if (!token) throw new Error("KTToken not found in cookies.");
+
+         const payload = {
+             ColumnValues: {
+                 kiteToken: token,
+                 instrumentToken: instrument.instrument_token,
+                 fromDate: toDate,
+                 toDate: fromDate,
+                 interval: interval
+             }
+         };
+
+         try {
+             const data = await executeCustomLogicGet("NewsFetcher.dll", "GetKiteData", payload);
+             if (data && data.Data) {
+                 const jsonData = typeof data.Data === "string" ? JSON.parse(data.Data) : data.Data;
+                 return jsonData.data?.candles?.slice().reverse() || [];
+             } else {
+                 throw new Error("No data returned from KiteGetHistoricalData.");
+             }
+         } catch (err) {
+             console.error("Error fetching Kite data:", err);
+             throw err;
+         }
+     }
+
+
+     function renderCandleChart(candles, title) {
+         const container = document.getElementById('candleChart');
+
+         // Safely remove previous chart instance
+         if (lwChart && typeof lwChart.remove === 'function') {
+             lwChart.remove();
+             lwChart = null;
+         }
+
+         container.innerHTML = "";
+
+         lwChart = LightweightCharts.createChart(container, {
+             width: container.clientWidth,
+             height: 400,
+             layout: { background: { color: '#ffffff' }, textColor: '#000000' },
+             grid: {
+                 vertLines: { color: '#e1e1e1' },
+                 horzLines: { color: '#e1e1e1' }
+             },
+             timeScale: {
+                 timeVisible: true,
+                 secondsVisible: false,
+             }
+         });
+
+         const lwSeries = lwChart.addCandlestickSeries({
+             upColor: '#4caf50',
+             downColor: '#f44336',
+             borderVisible: false,
+             wickUpColor: '#4caf50',
+             wickDownColor: '#f44336'
+         });
+
+         const formattedCandles = candles
+             .map(c => {
+                 const ts = new Date(c[0]);
+                 ts.setMinutes(ts.getMinutes() + 330); // IST offset
+                 if (
+                     isNaN(ts.getTime()) ||
+                     c[1] == null ||
+                     c[2] == null ||
+                     c[3] == null ||
+                     c[4] == null
+                 ) return null;
+
+                 return {
+                     time: Math.floor(ts.getTime() / 1000),
+                     open: c[1],
+                     high: c[2],
+                     low: c[3],
+                     close: c[4]
+                 };
+             })
+             .filter(c => c !== null)
+             .sort((a, b) => a.time - b.time);
+
+         if (formattedCandles.length === 0) {
+             console.error("No valid candle data available to render.");
+             return;
+         }
+
+         lwSeries.setData(formattedCandles);
+
+         // Optional fit to view
+         lwChart.timeScale().fitContent();
+
+         // Cleanup local references
+         title = null;
+         candles = null;
+     }
+
+     function onLoadRender() {
+         const payload = {
+             ColumnValues: { token: "token" }  // Add parameters if needed
+         };
+
+         executeCustomLogicGet("NewsFetcher.dll", "GetInstrumentsBlank", payload)
+             .then(data => {
+                 if (data && data.Data) {
+                     try {
+                         instrumentList = typeof data.Data === "string" ? JSON.parse(data.Data) : data.Data;
+                         loadDropdown();
+                     } catch (err) {
+                         console.error("Failed to parse instrument data:", err);
+                     }
+                 } else {
+                     console.warn("No instrument data received from server.");
+                 }
+             })
+             .catch(error => console.error("Error fetching instruments:", error));
+     }
+
+     $(document).ready(onLoadRender);
+
+ </script>
+ <!-- Lightweight Charts -->
+ <script src="https://unpkg.com/lightweight-charts@3.8.0/dist/lightweight-charts.standalone.production.js"></script>

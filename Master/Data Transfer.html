@@ -1,0 +1,189 @@
+    <div class="container mt-5">
+        <h1 class="text-center mb-4">Manual Upload and Table Generator</h1>
+
+        <!-- Upload Form -->
+        <form id="uploadForm">
+            <div class="mb-3">
+                <label for="entitySelect" class="form-label"><strong>Select Entity:</strong></label>
+                <select id="entitySelect" class="form-select">
+                    <option value="">--Select Entity--</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label for="fileUpload" class="form-label"><strong>Upload File:</strong></label>
+                <input type="file" id="fileUpload" class="form-control" accept=".csv" onchange="handleFileUpload(this)">
+            </div>
+        </form>
+
+        <!-- Table Container -->
+        <div id="tableContainer" class="mt-5" style="display: none;">
+            <h2 id="tableHeading" class="text-center"></h2>
+            <table id="dataTable" class="table table-bordered mt-3"></table>
+            <button type="button" class="btn btn-primary mt-3" onclick="submitData()">Submit</button>
+        </div>
+    </div>
+
+    <script>
+        let allRows = []; // Store all rows for submission
+
+        function parseCSV(csvString, delimiter = ',') {
+            const lines = csvString.trim().split('\n'); // Split into rows
+            const headers = parseCSVLine(lines[0], delimiter); // Parse header row
+
+            return lines.slice(1).map(line => {
+                const values = parseCSVLine(line, delimiter); // Parse row values correctly
+                return headers.reduce((obj, header, index) => {
+                    obj[header] = values[index] || ""; // Assign values to keys
+                    return obj;
+                }, {});
+            });
+        }
+
+        // Updated function to correctly handle both quoted and unquoted values
+        function parseCSVLine(line, delimiter) {
+            const values = [];
+            let current = '';
+            let insideQuotes = false;
+
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+
+                if (char === '"' && (i === 0 || line[i - 1] !== '\\')) {
+                    // Toggle insideQuotes flag when encountering unescaped quotes
+                    insideQuotes = !insideQuotes;
+                } else if (char === delimiter && !insideQuotes) {
+                    // If we hit a delimiter **outside** quotes, store the current value
+                    values.push(current.trim());
+                    current = '';
+                } else {
+                    // Otherwise, keep building the current value
+                    current += char;
+                }
+            }
+
+            // Push the last value after exiting the loop
+            values.push(current.trim());
+
+            return values;
+        }
+
+
+        async function handleFileUpload(input) {
+            const file = input.files[0];
+            if (!file) return alert("Please select a file.");
+
+            const reader = new FileReader();
+            const entityId = $('#entitySelect').val();
+            if (!entityId) return alert("Please select an entity.");
+            // Fetch columns for the selected entity
+            const entityColumns = arrayCollection.EntitiesColumns.filter(p => p.entityid == entityId);
+
+            reader.onload = function (event) {
+                allRows = parseCSV(event.target.result);
+
+                if (allRows.length < 2)
+                    return alert("File is empty or incorrectly formatted.");
+
+                const fileNameWithoutExtension = file.name.replace(/\.[^/.]+$/, "");
+                document.getElementById("tableHeading").textContent = fileNameWithoutExtension;
+                // Show only the first 100 rows
+                renderTable(allRows.slice(0, 10), entityColumns);
+            };
+            reader.readAsText(file);
+        }
+
+        function renderTable(rows, entityColumns) {
+            if (!Array.isArray(rows) || rows.length === 0) {
+                console.error("Invalid rows data:", rows);
+                return;
+            }
+
+            const table = document.getElementById("dataTable");
+            table.innerHTML = "";
+
+            // Create table header with dropdowns
+            const headerRow = document.createElement("tr");
+            const headers = Object.keys(rows[0]);
+            headers.forEach(() => {
+                const headerCell = document.createElement("th");
+                const select = document.createElement("select");
+                select.className = "form-select entity-dropdown";
+
+                entityColumns.forEach(option => {
+                    const newOption = document.createElement("option");
+                    newOption.value = option.physicalname;
+                    newOption.textContent = option.name;
+                    select.appendChild(newOption);
+                });
+
+                headerCell.appendChild(select);
+                headerRow.appendChild(headerCell);
+            });
+            table.appendChild(headerRow);
+
+            // Populate table rows
+            rows.slice(1, 101).forEach(row => {
+                const tr = document.createElement("tr");
+                const rowData = Object.keys(row);
+                rowData.forEach(col => {
+                    const cell = document.createElement("td");
+                    cell.textContent = row[col.trim()];
+                    tr.appendChild(cell);
+                });
+                table.appendChild(tr);
+            });
+
+            document.getElementById("tableContainer").style.display = "block";
+        }
+
+        async function submitData() {
+            if (allRows.length < 2) {
+                alert("No data available to submit.");
+                return;
+            }
+
+            const entityId = document.querySelector('#entitySelect').value;
+            if (!entityId) {
+                alert("Please select a valid entity.");
+                return;
+            }
+
+            const selectedEntity = arrayCollection.Entities.find(p => p.id === entityId);
+            if (!selectedEntity) {
+                alert("Invalid entity selected.");
+                return;
+            }
+
+            const entityPhysicalName = selectedEntity.physicalname;
+
+            // Extract and format all file data, including hidden rows
+            const data = allRows.slice(1).map(row => {
+                let rowData = { TableName: entityPhysicalName, ColumnValues: {} };
+                const headers = Object.keys(row);
+                headers.forEach((col, index) => {
+                    const headerSelect = document.querySelector(`#dataTable tr:first-child th:nth-child(${index + 1}) select`);
+                    if (headerSelect) {
+                        const columnName = headerSelect.value;
+                        rowData.ColumnValues[columnName] = row[col.trim()];
+                    }
+                });
+                return rowData;
+            });
+
+            console.log("Submitting all records:", data);
+            await submitBulkRecords(entityPhysicalName, data, true);
+            alert("All data submitted successfully!");
+        }
+
+        async function onLoadRender() {
+            await LoadEntitiesData();
+            loadEntityInControl($('#entitySelect'), arrayCollection.Entities);
+        }
+
+        onLoadRender()
+
+        //$(document).ready(async () => {
+        //    await onLoadRender();
+        //});
+    </script>

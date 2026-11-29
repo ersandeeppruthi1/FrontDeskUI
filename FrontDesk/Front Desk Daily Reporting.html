@@ -1,0 +1,391 @@
+    <script src="../../css/Default/xlsx.full.min.js"></script>
+    <div class="container">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label for="date">Date:</label>
+                    <input type="date" class="form-control" id="startDate" onchange="refreshSearch();">
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-12 mt-3 text-center text-primary" id="message"></div>
+            <div class="col-md-12 mt-4">
+                <label for="search">Search Old Records:</label>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="tableSearchInput" placeholder="Enter patient name" oninput="filterStaticTable1()">
+                    <!-- Replace the "Search" button with an icon (Font Awesome 6 example) -->
+                    <div class="input-group-append">
+                        <button type="button" class="btn btn-primary" id="search-button" onclick="searchRecords()">
+                            <i class="fas fa-search"></i>
+                            <!-- Search icon -->
+                        </button>
+                    </div>
+                    <div class="input-group-append">
+                        <button type="button" class="btn btn-secondary" id="refresh-button" onclick="refreshSearch()">
+                            <i class="fas fa-redo"></i>
+                            <!-- Refresh icon -->
+                        </button>
+                    </div>
+                    <!-- Export button -->
+                    <div class="input-group-append">
+                        <button type="button" class="btn btn-success" id="export-button" onclick="exportDataToExcel()">
+                            <i class="fas fa-file-export"></i>
+                            <!-- Export icon -->
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-12 mt-4" id="old-records"></div>
+        </div>
+    </div>
+
+
+    <script>
+        async function fetchData() {
+            const startDate = document.getElementById("startDate").value;
+            const endDate = document.getElementById("startDate").value;
+
+            let filterCondition = ` date >= '${startDate}'`;
+            filterCondition += ` AND date <= '${endDate}'`;
+
+            const data = await DBHandler.fetchEntityRecords(
+                'frontdeskpatientrecord',
+                'id,patientid,serialnumber,amount,patientname,age,gender,phone,doctorname,totaltest,paymentmethod,date,optiongroup',
+                'createdon',
+                'desc',
+                filterCondition,
+                true
+            );
+
+            patientCache = data;
+            createTable();
+        }
+
+
+
+        async function createTable() {
+            const container = document.getElementById("old-records");
+            container.innerHTML = ""; // Clear previous content
+
+            if (!patientCache || patientCache.length === 0) {
+                container.innerHTML = `<div class="alert alert-warning text-center">No records found</div>`;
+                return;
+            }
+
+            // --- 0. Build Payment Method Summary (Cash / Online) ---
+            let totalCash = 0, totalOnline = 0,totalAshishOnlineAmount=0;
+			debugger;
+            patientCache.forEach(record => {
+                const amount = parseFloat(record.amount) || 0;
+                const payment = (record.paymentmethod || "").toLowerCase();
+                if (payment.includes("cash")) {
+                    totalCash += amount;
+                } else if (payment.includes("ashish online")) {
+                    totalAshishOnlineAmount += amount;
+                } else if (payment.includes("online")) {
+                    totalOnline += amount;
+                } 
+            });
+
+            let paymentTable = `
+    <h5 class="text-success">Payment Summary</h5>
+    <div class="table-responsive mb-4">
+        <table class="table">
+            <tbody>
+                <tr>
+                    <td>Total Cash</td>
+                    <td>${formatIndianCurrency(totalCash)}</td>
+                </tr>
+                  <tr>
+                    <td>Total Online</td>
+                    <td>${formatIndianCurrency(totalOnline)}</td>
+  </tr>
+                    <tr>
+                    <td>Total Ashish Online</td>
+                    <td>${formatIndianCurrency(totalAshishOnlineAmount)}</td>
+  </tr>
+                  <tr>
+                  <td style="font-weight:bold" >Total</td>
+                  <td  style="font-weight:bold">${formatIndianCurrency(totalCash+totalOnline+totalAshishOnlineAmount)}</td>
+</tr>
+            </tbody>
+        </table>
+    </div>
+    `;
+
+            // --- 1. Build Summary (group by doctor/department) ---
+            const doctorGroups = {};
+            patientCache.forEach(record => {
+                const doctorName = (record.doctorname || "Unknown").trim();
+                if (!doctorGroups[doctorName]) {
+                    doctorGroups[doctorName] = { count: 0, amount: 0 };
+                }
+                doctorGroups[doctorName].count++;
+                doctorGroups[doctorName].amount += parseFloat(record.amount) || 0;
+            });
+
+            let summaryTable = `
+    <h5 class="text-primary">Summary</h5>
+    <div class="table-responsive mb-4">
+        <table class="table">
+            <thead class="table-secondary">
+                <tr>
+                    <th>Department Name</th>
+                    <th>Total Patient</th>
+                    <th>Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+            let totalPatient = 0, totalAmount = 0;
+            for (const doctor in doctorGroups) {
+                const group = doctorGroups[doctor];
+                totalPatient += group.count;
+                totalAmount += group.amount;
+
+                summaryTable += `
+        <tr>
+            <td>${doctor}</td>
+            <td>${group.count}</td>
+            <td>${formatIndianCurrency(group.amount)}</td>
+        </tr>
+        `;
+            }
+
+            summaryTable += `
+        <tr class="fw-bold table-light">
+            <td>Total</td>
+            <td>${totalPatient}</td>
+            <td>${formatIndianCurrency(totalAmount)}</td>
+        </tr>
+    `;
+
+            summaryTable += `</tbody></table></div>`;
+
+            // --- 2. Build Detailed Table ---
+            let detailTable = `
+    <h5 class="text-primary">Patient Records</h5>
+    <div class="table-responsive">
+        <table class="table" id="tableBody">
+            <thead class="table-primary">
+                <tr>
+                    <th>Serial No</th>
+                    <th>Patient Name</th>
+                    <th>Age</th>
+                    <th>Gender</th>
+                    <th>Phone</th>
+                    <th>Doctor</th>
+                    <th>Total Test</th>
+                    <th>Amount</th>
+                    <th>Payment Method</th>
+                </tr>
+            </thead>
+            <tbody>
+    `;
+
+            patientCache.forEach((record, index) => {
+                detailTable += `
+        <tr>
+            <td>${record.serialnumber || index + 1}</td>
+            <td>${record.patientname || '-'}</td>
+            <td>${record.age || '-'}</td>
+            <td>${record.gender || '-'}</td>
+            <td>${record.phone || '-'}</td>
+            <td>${record.doctorname || '-'}</td>
+            <td>${record.totaltest || ''}</td>
+            <td>${formatIndianCurrency(parseFloat(record.amount) || 0)}</td>
+            <td>${record.paymentmethod || '-'}</td>
+        </tr>
+        `;
+            });
+
+            detailTable += `</tbody></table></div>`;
+
+            // --- 3. Combine and render ---
+            container.innerHTML = paymentTable + summaryTable + detailTable;
+        }
+
+
+        function refreshSearch() {
+            fetchData();
+        }
+
+        function exportDataToExcel() {
+
+            // Fetch patient records from your API
+            var data = patientCache;
+            if (Array.isArray(data)) {
+                // Group patient records by doctorName
+                const doctorGroups = {};
+                data.forEach(record => {
+                    const doctorName = record.doctorname;
+                    if (!doctorGroups[doctorName]) {
+                        doctorGroups[doctorName] = [];
+                    }
+                    doctorGroups[doctorName].push(record);
+                });
+
+                // Create a new workbook
+                const wb = XLSX.utils.book_new();
+
+                // Create an index sheet
+                const indexData = [];
+                let totalRows = 0; // Initialize total rows counter
+                for (const doctorName in doctorGroups) {
+                    const records = doctorGroups[doctorName];
+                    const rowCount = records.length;
+                    const totalAmount = records.reduce((total, entry) => total + entry.amount, 0);
+                    totalRows += totalAmount; // Update total rows counter
+                    indexData.push({
+                        'Department Name': doctorName,
+                        'Number of Patient': rowCount,
+                        'Total Amount': totalAmount,
+                    });
+                }
+
+                // Add a row for total rows in the index
+                indexData.push({
+                    'Department Name': '',
+                    'Number of Patient': 'Total:',
+                    'Total Amount': totalRows,
+                });
+                // Add a row with the total Cash amount at the end of the data
+                const totalCash = data.reduce((total, entry) => entry.paymentmethod === 'cash' ? total + entry.amount : total, 0);
+                // Add a row for total rows in the index
+                indexData.push({
+                    'Department Name': '',
+                    'Number of Patient': 'cash:',
+                    'Total Amount': totalCash,
+                });
+
+                // Add a row with the total Cash amount at the end of the data
+                const totalOnline = data.reduce((total, entry) => entry.paymentmethod === 'online' ? total + entry.amount : total, 0);
+                // Add a row for total rows in the index
+                indexData.push({
+                    'Department Name': '',
+                    'Number of Patient': 'online:',
+                    'Total Amount': totalOnline,
+                });
+
+                const totalAshishOnline = data.reduce((total, entry) => entry.paymentmethod === 'Ashish Online' ? total + entry.amount : total, 0);
+                // Add a row for total rows in the index
+                indexData.push({
+                    'Department Name': '',
+                    'Number of Patient': 'Ashish Online:',
+                    'Total Amount': totalAshishOnline,
+                });
+
+
+                const indexWs = XLSX.utils.json_to_sheet(indexData);
+                XLSX.utils.book_append_sheet(wb, indexWs, 'Index');
+
+                // Create a sheet for each doctorName group
+                for (const doctorName in doctorGroups) {
+                    const records = doctorGroups[doctorName];
+
+                    const data2 = records.map(entry => ({
+                        'Serial Number': entry.serialnumber,
+                        'Patient Name': entry.patientname,
+                        'Age': entry.age,
+                        'Gender': entry.gender,
+                        'Phone Number': entry.phone,
+                        'Amount': entry.amount,
+                        'Payment Method': entry.paymentmethod,
+                    }));
+
+                    // Add a row with the total Amount at the end of the data
+                    const totalAmount = records.reduce((total, entry) => total + entry.amount, 0);
+                    data2.push({ 'Serial Number': '', 'Patient Name': '', 'Age': '', 'Gender': '', 'Phone Number': 'Total:', 'Amount': totalAmount, 'Payment Method': '' });
+
+                    const ws = XLSX.utils.json_to_sheet(data2);
+
+                    // Make first row bold
+                    for (let i = 0; i < 2; i++) {
+                        const cell = ws[XLSX.utils.encode_cell({ r: 0, c: i })];
+                        // Create new style if cell doesnt have a style yet
+                        if (!cell.s) { cell.s = {}; }
+                        if (!cell.s.font) { cell.s.font = {}; }
+                        // Set bold
+                        cell.s.font.bold = true;
+                    }
+
+                    // Use doctorName as the sheet name
+                    XLSX.utils.book_append_sheet(wb, ws, doctorName);
+
+                }
+                // Save the workbook as a single Excel file
+                XLSX.writeFile(wb, 'patient_data_with_index.xlsx');
+            } else {
+                console.error('Invalid response format.');
+            }
+        }
+
+        // Function to apply black font color and bold style to the first and last rows of a sheet
+        function applyBlackFontAndBoldToFirstAndLastRows(sheet) {
+            // Create a style object for black font color and bold
+            const style = { font: { bold: true, color: { rgb: '000000' } } };
+
+            // Apply the style to the first row
+            sheet['A1'].s = style; // Assuming you want to style cell A1 as an example
+
+            // Calculate the last row number based on the number of rows in the sheet
+            const lastRowNumber = XLSX.utils.decode_range(sheet['!ref']).e.r;
+
+            // Apply the style to the last row (adjust the column as needed)
+            sheet['A' + (lastRowNumber + 1)].s = style; // Assuming you want to style the last row in column A as an example
+        }
+
+        function onDomLoaded() {
+            $("#startDate").val(getDefaultValue('currentDate'));
+            fetchData();
+        }
+
+        function filterStaticTable1() {
+            const input = $("#tableSearchInput").val().toLowerCase();
+            const rows = $("#tableBody tbody tr"); // ✅ tbody rows only
+
+            let visibleCount = 0;
+
+            rows.each(function () {
+                const row = $(this);
+                let rowMatch = false;
+
+                row.find("td").each(function () {
+                    const cellText = $(this).text();
+                    if (cellText.toLowerCase().includes(input)) {
+                        rowMatch = true;
+                        return false; // break out of .each()
+                    }
+                });
+
+                if (rowMatch) {
+                    row.show();
+                    visibleCount++;
+                } else {
+                    row.hide();
+                }
+            });
+
+            // Optional: Show "No matching records"
+            const container = $("#old-records");
+            let noDataDiv = $("#noDataMsg");
+
+            if (visibleCount === 0) {
+                if (noDataDiv.length === 0) {
+                    container.append(
+                        `<div id="noDataMsg" class="alert alert-warning text-center mt-2">
+                    No matching records found.
+                </div>`
+                    );
+                }
+            } else {
+                noDataDiv.remove();
+            }
+        }
+
+        onDomLoaded();
+
+        //document.addEventListener('DOMContentLoaded', onDomLoaded);
+    </script>

@@ -1,0 +1,234 @@
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<div class="container py-4">
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <label for="startDate" class="form-label">Start Date</label>
+            <input type="date" class="form-control" id="startDate">
+        </div>
+        <div class="col-md-6">
+            <label for="endDate" class="form-label">End Date</label>
+            <input type="date" class="form-control" id="endDate">
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        <button class="btn btn-success" onclick="fetchReport()">Fetch Consolidated Report</button>
+        <button class="btn btn-primary" onclick="exportToPDF2()">Export to PDF</button>
+        <button class="btn btn-success" onclick="addNewExpense()">Add New Expense</button>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label" for="searchBox">Search</label>
+        <input type="text" class="form-control" id="searchBox" placeholder="Search expenses..." onkeyup="filterTable()">
+    </div>
+
+    <div id="tableBody">
+        <!-- Dynamic rows go here -->
+    </div>
+</div>
+
+<script>
+    let expenseData = [];
+
+    function fetchReport() {
+        const start = document.getElementById('startDate').value;
+        const end = document.getElementById('endDate').value;
+
+        const filter = `expensedate >= '${start}' AND expensedate <= '${end}'`;
+
+        DBHandler.fetchEntityRecord(
+            "bobyexpenses",
+            "id,amount,expensename,expensecategoryname,expensedate,expensecategory",
+            filter,
+            true
+        ).then(response => {
+            const tbody = document.getElementById("tableBody");
+            tbody.innerHTML = "";
+
+            if (response && response.length > 0) {
+                response.sort((a, b) => new Date(b.expensedate) - new Date(a.expensedate));
+                renderExpenses(response, tbody);
+            }
+        }).catch(error => {
+            console.error("Error loading expense data:", error);
+        });
+    }
+
+
+    function renderExpenses(response, container) {
+        if (!Array.isArray(response) || !container) return;
+
+        // Step 1: Clear previous content
+        container.innerHTML = '';
+
+        // Common table styles
+        const tableStyle = `
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 20px;
+        font-family: Arial, sans-serif;
+        font-size: 14px;
+    `;
+
+        const thStyle = `
+        background-color: #f2f2f2;
+        border: 1px solid #ddd;
+        padding: 8px;
+        text-align: left;
+    `;
+
+        const tdStyle = `
+        border: 1px solid #ddd;
+        padding: 8px;
+    `;
+
+        // Step 2: Create main table
+        const table = document.createElement("table");
+        table.setAttribute("style", tableStyle);
+
+        // Header
+        const thead = document.createElement("thead");
+        thead.innerHTML = `<tr>
+        <th style="${thStyle}">Date</th>
+        <th style="${thStyle}">Expense Name</th>
+        <th style="${thStyle}; text-align:right;">Amount</th>
+        <th style="${thStyle}">Category</th>
+    </tr>`;
+        table.appendChild(thead);
+
+        // Body
+        const tbody = document.createElement("tbody");
+        let grandTotal = 0;
+
+        response.forEach(record => {
+            const row = document.createElement("tr");
+            const date = record.expensedate || "";
+            const category = record.expensecategoryname || "Unknown";
+            const expensename = record.expensename || "";
+            const amount = parseFloat(record.amount || 0);
+
+            row.innerHTML = `
+            <td style="${tdStyle}">${formatDateDisplay(date)}</td>
+            <td style="${tdStyle}">${expensename}</td>
+            <td style="${tdStyle}; text-align:right;">${formatIndianCurrency(amount.toFixed(2))}</td>
+            <td style="${tdStyle}">${category}</td>
+        `;
+
+            tbody.appendChild(row);
+            grandTotal += amount;
+        });
+
+        table.appendChild(tbody);
+
+        // Footer with Grand Total
+        const tfoot = document.createElement("tfoot");
+        const totalRow = document.createElement("tr");
+        totalRow.innerHTML = `
+        <td style="${tdStyle}; text-align: right; font-weight: bold;" colspan="2">Grand Total</td>
+        <td style="${tdStyle}; font-weight: bold; text-align:right;">${formatIndianCurrency(grandTotal.toFixed(2))}</td>
+        <td></td>
+    `;
+        tfoot.appendChild(totalRow);
+        table.appendChild(tfoot);
+
+        container.appendChild(table);
+
+        return grandTotal.toFixed(2);
+    }
+
+
+
+
+    function renderReportTable() {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+        let total = 0;
+
+        expenseData.forEach(item => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                                                                            <td>${item.name}</td>
+                                                                            <td>${item.amount.toFixed(2)}</td>
+                                                                            <td>${item.date}</td>
+                                                                        `;
+            tbody.appendChild(row);
+            total += item.amount;
+        });
+
+        document.getElementById('reportTotal').textContent = total.toFixed(2);
+    }
+
+    function filterTable() {
+        const term = document.getElementById("searchBox").value.toLowerCase();
+        const rows = document.querySelectorAll("#tableBody tr");
+
+        rows.forEach(row => {
+            const match = row.innerText.toLowerCase().includes(term);
+            row.style.display = match ? "" : "none";
+        });
+    }
+
+    function exportToPDF2() {
+        const container = document.createElement('div');
+        container.style.padding = '10px';
+        container.style.fontFamily = 'Arial, sans-serif';
+
+        // Add report title
+        const titleEl = document.createElement('h2');
+        titleEl.innerText = "Expense Report";
+        titleEl.style.textAlign = 'center';
+        titleEl.style.marginBottom = '20px';
+        container.appendChild(titleEl);
+
+        // Optional: Add selected date range
+        const start = document.getElementById('startDate').value;
+        const end = document.getElementById('endDate').value;
+        const dateRange = document.createElement('p');
+        dateRange.innerText = `From ${start} to ${end}`;
+        dateRange.style.textAlign = 'center';
+        dateRange.style.marginBottom = '10px';
+        container.appendChild(dateRange);
+
+        // Clone the current visible expense tables
+        const reportTables = document.querySelectorAll('#tableBody table, #tableBody h2, #tableBody h5, #tableBody div');
+
+        reportTables.forEach(table => {
+            const clone = table.cloneNode(true);
+            clone.style.pageBreakInside = 'avoid'; // better formatting
+            container.appendChild(clone);
+        });
+
+        // Export with html2pdf
+        html2pdf()
+            .set({
+                margin: 0.5,
+                filename: `Expense_Report_${start}_to_${end}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'] }
+            })
+            .from(container)
+            .save()
+            .catch(err => console.error('Error generating PDF:', err));
+    }
+
+
+
+    function addNewExpense() {
+        window.location.href = "/main.html?type=html&webresourceid=6e385503-1d0f-4f59-8f61-a946aeec13be";
+    }
+
+    function onLoadRender() {
+        $('#startDate').val(getDefaultValue('currentMonthStartDate'));
+        $('#endDate').val(getDefaultValue('currentMonthEndDate'));
+        fetchReport();
+    }
+
+    $(document).ready(async () => {
+        onLoadRender();
+    });
+
+
+</script>

@@ -1,0 +1,849 @@
+    <button id="KTlogin" onclick="KTLogin()">KT Login</button>
+
+    <div class="mb-3 d-flex align-items-center">
+        <i class="fa fa-chevron-left me-2" onclick="handleLeftIconClick()"></i>
+        <input type="date" id="dateSelect" value="2022-01-01" class="form-control" onchange="handleDateChange()">
+        <i class="fa fa-chevron-right ms-2" onclick="handleRightIconClick()"></i>
+    </div>
+    <div class="mb-3" style="display: none;">
+        <label for="slogname" class="form-label">Name:</label>
+        <select id="slogname" class="form-select"></select>
+    </div>
+    <div id="resultsContainer"></div>
+
+    <script>
+        function KTLogin() {
+            let token = prompt("Please enter your token:", "");
+            if (!token) return;
+            fetch(`${apiURL}/api/KiteLogin?token=${token}`)
+                .then(response => response.json())
+                .then(data => {
+                    document.cookie = `KTToken=${data}; path=/;`;
+                    alert("Token saved. Closing dialog.");
+                })
+                .catch(err => console.error(err));
+        }
+        function handleLeftIconClick() {
+            let dateValue = $('#dateSelect').val();
+            let currentMoment = moment(dateValue, "YYYY-MM-DD");
+            currentMoment.subtract(1, 'day');
+            $('#dateSelect').val(currentMoment.format("YYYY-MM-DD"));
+            let formattedDate = currentMoment.format("DD-MMM-YYYY");
+            let result = slogNameDataTotalList.filter(p => {
+                let bcDate = moment(p.broadCastDate, "DD-MMM-YYYY HH:mm:ss").format("DD-MMM-YYYY");
+                return bcDate == formattedDate;
+            });
+            refreshTable(result);
+
+            document.title = result.length + " record(s) found";
+            if (result.length === 0) {
+                handleLeftIconClick();
+            }
+        }
+        function handleRightIconClick() {
+            let dateValue = $('#dateSelect').val();
+            let currentMoment = moment(dateValue, "YYYY-MM-DD");
+            currentMoment.add(1, 'day');
+            $('#dateSelect').val(currentMoment.format("YYYY-MM-DD"));
+            let formattedDate = currentMoment.format("DD-MMM-YYYY");
+            let result = slogNameDataTotalList.filter(p => {
+                let bcDate = moment(p.broadCastDate, "DD-MMM-YYYY HH:mm:ss").format("DD-MMM-YYYY");
+                return bcDate == formattedDate;
+            });
+            refreshTable(result);
+
+            document.title = result.length + " record(s) found";
+            if (result.length === 0) {
+                handleRightIconClick();
+            }
+        }
+        function handleDateChange() {
+            // Your date change logic here
+        }
+
+        var appointmentsMain = [];
+        var patientId = "";
+        let currentAppointmentId = null;
+        var slognameDropdown = null;
+        let table = "";
+        var slogNameData = [];
+        var slogNameDataTotalList = [];
+        var slogNameList = [];
+        var cookiesURL = "https://www.nseindia.com/companies-listing/corporate-filings-financial-results";
+        var lastIndex = 0;
+        var instrumentList = [];
+        var niftyData = [];
+        var niftyBankData = [];
+        function loadDropdown() {
+            //var filter = " slogname like 'A%'";
+            var filter = " ";
+            slognameDropdown = $('#slogname');
+
+            DBHandler.fetchEntityRecord("nseslogname", "nseslogname.id, nseslogname.companyname, nseslogname.industry, nseslogname.slogname, nseslogname.dataneedtosync,nseslogname.ktinstreumentid", filter, true)
+                .then(records => {
+                    slognameDropdown.empty();
+                    slognameDropdown.append('<option value="">Select Name</option>');
+                    //records = records.slice(0, 10); // takes the first 10 records
+                    records.forEach(row => {
+                        slognameDropdown.append(`<option value="${row.slogname}">${row.slogname + '--' + row.slogname}</option>`);
+                    });
+                    slogNameList = records;
+                    slognameDropdown.val("AXISBANK");
+                    slognameDropdown.trigger('change');
+                    slognameDropdown.select2();
+                    processRecordList();
+                });
+
+            slognameDropdown.on('change', () => {
+                var valueofSlog = slognameDropdown.val();
+                if (valueofSlog == "")
+                    return;
+                loadSlogNameChange(valueofSlog);
+            });
+        }
+
+        async function processRecordList() {
+            const totalTasks = slogNameList.length;
+            let completed = 0;
+            for (const p of slogNameList) {
+                await getResultOnly(p.slogname);
+                await getSlogNewsOnly(p.slogname);
+                completed++;
+                document.title = `${completed} out of ${totalTasks} completed`;
+            }
+        }
+
+        function getResultOnly(valueofSlog) {
+            var url = "https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=" + valueofSlog + "&issuer=Wipro%20Limited&period=Quarterly";
+            var encodedUrl = encodeURIComponent(url);
+            var encodedCookiesURL = encodeURIComponent("https://www.nseindia.com");
+            var url2 = "/api/GetNSEData?url=" + encodedUrl + "&cookiesURL=" + encodedCookiesURL + "&isCache=true";
+
+            return new Promise((resolve, reject) => {
+                $.get(url2, x => {
+                    var requestData = (typeof x === 'string') ? JSON.parse(x) : x;
+                    const requests = requestData.map(item => {
+                        item.id = generateUUID();
+                        return getTableData(item);
+                    });
+                    Promise.all(requests)
+                        .then(() => {
+                            requestData.forEach(item => {
+                                calculateQuarterDifferences(item, requestData);
+                            });
+                            slogNameDataTotalList = slogNameDataTotalList.concat(requestData);
+                            refreshTable();
+                            resolve();
+                        })
+                        .catch(reject);
+                }).fail(reject);
+            });
+        }
+
+        function getSlogNewsOnly(valueofSlog) {
+            var url = "https://www.nseindia.com/api/corporate-announcements?index=equities&symbol=" + valueofSlog + "&issuer=";
+            var encodedUrl = encodeURIComponent(url);
+            var encodedCookiesURL = encodeURIComponent(cookiesURL);
+            var url2 = "/api/GetNSEData?url=" + encodedUrl + "&cookiesURL=" + encodedCookiesURL + "&isCache=true";
+
+            return new Promise((resolve, reject) => {
+                $.get(url2, x => {
+                    var requestData = (typeof x === 'string') ? JSON.parse(x) : x;
+                    resolve();
+                    //    const requests = requestData.map(item => {
+                    //        item.id = generateUUID();
+                    //        return getTableData(item);
+                    //    });
+                    //    Promise.all(requests)
+                    //        .then(() => {
+                    //            requestData.forEach(item => {
+                    //                calculateQuarterDifferences(item, requestData);
+                    //            });
+                    //            slogNameDataTotalList = slogNameDataTotalList.concat(requestData);
+                    //            refreshTable();
+                    //            resolve();
+                    //        })
+                    //        .catch(reject);
+                }).fail(reject);
+            });
+        }
+
+
+
+        function loadSlogNameChange(valueofSlog) {
+            try {
+                return;
+                $('#resultsContainer').html("");
+                var url = "https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=" + valueofSlog + "&issuer=Wipro%20Limited&period=Quarterly";
+                var encodedUrl = encodeURIComponent(url);
+                var encodedCookiesURL = encodeURIComponent(cookiesURL);
+                var url2 = "/api/GetNSEData?url=" + encodedUrl + "&cookiesURL=" + encodedCookiesURL + "&isCache=true";
+                $.get(url2, x => {
+                    slogNameData = (typeof x === 'string') ? JSON.parse(x) : x;
+                    table = '<table class="table table-bordered"><thead><tr><th>toDate</th><th>consolidate</th><th>broadCastDate</th><th>broadCastDate + difference</th></tr></thead><tbody>';
+                    const requests = slogNameData.map(item => {
+                        item.id = generateUUID();
+                        return getTableData(item);
+                    });
+
+                    Promise.all(requests).then(() => {
+                        //map this with last quarter and last year data
+                        slogNameData.forEach(item => {
+                            calculateQuarterDifferences(item, slogNameData);
+                        });
+                        refreshTable();
+                        lastIndex++;
+                    });
+                });
+            }
+            catch {
+                setTimeout(() => {
+                    lastIndex++;
+                    if (lastIndex < slognameDropdown[0].options.length) {
+                        slognameDropdown.prop('selectedIndex', lastIndex);
+                        slognameDropdown.trigger('change');
+                    }
+                }, 5000);
+            }
+        }
+
+
+        function calculateQuarterDifferences(item, slogNameData) {
+            let current = moment(item.toDate, "DD-MMM-YYYY");
+            let lastQuarter = current.clone().subtract(3, 'months').endOf('month').format("DD-MMM-YYYY");
+            let lastYearQuarter = current.clone().subtract(12, 'months').endOf('month').format("DD-MMM-YYYY");
+            item.lastQuarter = slogNameData.find(p => p.toDate === lastQuarter && p.consolidated == item.consolidated);
+            item.lastYearQuarter = slogNameData.find(p => p.toDate === lastYearQuarter && p.consolidated == item.consolidated);
+            if (item.lastQuarter) {
+                item.lastQuarterDifference = {};
+                item.lastQuarterDifference.totalIncome = parseFloat(((item.totalIncome - item.lastQuarter.totalIncome) / item.totalIncome) * 100).toFixed(2);
+                item.lastQuarterDifference.totalExpense = parseFloat(((item.totalExpense - item.lastQuarter.totalExpense) / item.totalExpense) * 100).toFixed(2);
+                item.lastQuarterDifference.profitBeforeTax = parseFloat(((item.profitBeforeTax - item.lastQuarter.profitBeforeTax) / item.profitBeforeTax) * 100).toFixed(2);
+                item.lastQuarterDifference.profitForTheQuarter = parseFloat(((item.profitForTheQuarter - item.lastQuarter.profitForTheQuarter) / item.profitForTheQuarter) * 100).toFixed(2);
+                item.lastQuarterDifference.compresiveIncome = parseFloat(((item.compresiveIncome - item.lastQuarter.compresiveIncome) / item.compresiveIncome) * 100).toFixed(2);
+                item.lastQuarterDifference.eps = parseFloat(((item.eps - item.lastQuarter.eps) / item.eps) * 100).toFixed(2);
+                item.lastQuarterDifference.npa = parseFloat(((item.npa - item.lastQuarter.npa) / item.npa) * 100).toFixed(2);
+            }
+            if (item.lastYearQuarter) {
+                item.lastYearQuarterDifference = {};
+                item.lastYearQuarterDifference.totalIncome = parseFloat(((item.totalIncome - item.lastYearQuarter.totalIncome) / item.totalIncome) * 100).toFixed(2);
+                item.lastYearQuarterDifference.totalExpense = parseFloat(((item.totalExpense - item.lastYearQuarter.totalExpense) / item.totalExpense) * 100).toFixed(2);
+                item.lastYearQuarterDifference.profitBeforeTax = parseFloat(((item.profitBeforeTax - item.lastYearQuarter.profitBeforeTax) / item.profitBeforeTax) * 100).toFixed(2);
+                item.lastYearQuarterDifference.profitForTheQuarter = parseFloat(((item.profitForTheQuarter - item.lastYearQuarter.profitForTheQuarter) / item.profitForTheQuarter) * 100).toFixed(2);
+                item.lastYearQuarterDifference.compresiveIncome = parseFloat(((item.compresiveIncome - item.lastYearQuarter.compresiveIncome) / item.compresiveIncome) * 100).toFixed(2);
+                item.lastYearQuarterDifference.eps = parseFloat(((item.eps - item.lastYearQuarter.eps) / item.eps) * 100).toFixed(2);
+                item.lastYearQuarterDifference.npa = parseFloat(((item.npa - item.lastYearQuarter.npa) / item.npa) * 100).toFixed(2);
+            }
+        }
+
+        function getTableData(item) {
+            if (item.resultDetailedDataLink) {
+                return getHTMLData(item, item.resultDetailedDataLink);
+            } else if (item.xbrl) {
+                return getXbrlData(item, item.xbrl);
+            }
+        }
+
+        function getHTMLData(item, url) {
+            return;
+            let encodedUrl = encodeURIComponent(url);
+            let encodedCookiesURL = encodeURIComponent(cookiesURL);
+            let url2 = "/api/GetNSEData?url=" + encodedUrl + "&cookiesURL=" + encodedCookiesURL + "&isCache=false";
+            return $.get(url2, response => {
+                let parser = new DOMParser();
+                let doc = parser.parseFromString(response, "text/html");
+                let cells = doc.querySelectorAll("td");
+                for (let i = 0; i < cells.length; i++) {
+                    if (cells[i].innerText.trim().includes("Gross Profit")) {
+                        let nextCell = cells[i + 1];
+                        if (nextCell) {
+                            item.grossProfit = nextCell.innerText.trim();
+                        }
+                        break;
+                    }
+                }
+            });
+        }
+
+
+        function refreshTable(data) {
+            let finalData = data || slogNameData;
+            let accordionHTML = '<div class="accordion" id="mainAccordion" style="background-color: #f8f9fa !important;">';
+            let uniquerray = [];
+            finalData.forEach(t => {
+                let found = uniquerray.find(item => item.companyName === t.companyName);
+                if (!found) {
+                    found = { companyName: t.companyName, consolidatedData: [], nonConsolidatedData: [] };
+                    uniquerray.push(found);
+                }
+                if (t.consolidated == "Consolidated") {
+                    found.consolidatedData = t;
+                } else {
+                    found.nonConsolidatedData = t;
+                }
+            });
+
+            uniquerray.forEach((item, index) => {
+                let consolidatedData = item.consolidatedData || [];
+                let nonConsolidatedData = item.nonConsolidatedData || [];
+                let uniqueId = item.companyName || ('accordion' + index);
+                getLastFifteenDaysKite(null, `LastFifteenDayKite${uniqueId}`, nonConsolidatedData.id, uniqueId);
+                accordionHTML += `
+                                            <button class="accordion">
+                                                ${item.companyName} --- ${nonConsolidatedData.toDate}
+                                            </button>
+
+                                            <div class="panel" id="tabContent-${uniqueId}">
+                                                <div class="tab-container">
+                                                    <button class="tab-btn active" onclick="openTab(event, 'Consolidated${uniqueId}')">
+                                                        Consolidated
+                                                    </button>
+                                                    <button class="tab-btn" onclick="getLastFifteenDaysKite(event, 'LastFifteenDayKite${uniqueId}', '${nonConsolidatedData.id}','${uniqueId}')">
+                                                        Last 15 days
+                                                    </button>
+                                                    <button class="tab-btn" onclick="getNewsForThatday(event, 'newsForThatday${uniqueId}', '${nonConsolidatedData.id}','${uniqueId}')">
+                                                        Day News
+                                                    </button>
+                                                </div>
+                                                <div class="tab-pane show tab-content active" id="Consolidated${uniqueId}" role="tabpanel">
+                                                    ${buildAccordionContent(consolidatedData)}
+                                                    <div>Non- Consolidated</div>
+                                                    ${buildAccordionContent(nonConsolidatedData)}
+                                                </div>
+                                                <div class="tab-pane tab-content lastFifteenDaysData" id="LastFifteenDayKite${uniqueId}">
+                                                </div>
+                                                <div class="tab-pane tab-content lastFifteenDaysData" id="newsForThatday${uniqueId}">
+                                                </div>
+                                            </div>`;
+            });
+
+            accordionHTML += '</div>';
+            $('#resultsContainer').html(accordionHTML);
+
+            if (uniquerray.length > 0) {
+                setTimeout(() => {
+                    initAccordion();
+                }, 100);
+            }
+        }
+
+        function buildAccordionContent(data) {
+            if (!data || data.length === 0) {
+                return '<p>No data available</p>';
+            }
+            let content = '<table class="table table-bordered">';
+            content += '<thead>';
+            content += '  <tr>';
+            content += '    <th>broadCastDate</th>'
+            content += '    <th>totalIncome</th>';
+            content += '    <th>totalExpense</th>';
+            content += '    <th>profitBeforeTax</th>';
+            content += '    <th>profitForTheQuarter</th>';
+            content += '    <th>eps</th>';
+            content += '    <th>compresiveIncome</th>';
+            content += '    <th>NPA</th>';
+            content += '  </tr>';
+            content += '</thead>';
+            content += '<tbody>';
+            content += buildTableRow(data);
+            content += '</tbody></table>';
+            return content;
+        }
+
+        function buildTableRow(item) {
+            let broadcastDate = item.broadCastDate || '';
+            let combinedDate = broadcastDate;
+            let outOfBusiness = false;
+
+            if (broadcastDate && item.difference) {
+                let bc = moment(broadcastDate, "DD-MMM-YYYY HH:mm:ss");
+                let parts = item.difference.split(':');
+                if (parts.length === 3) {
+                    bc.subtract(parseInt(parts[0]), 'day')
+                        .subtract(parseInt(parts[1]), 'hours')
+                        .subtract(parseInt(parts[2]), 'minutes');
+                    combinedDate = bc.format("DD-MMM-YYYY HH:mm:ss");
+                }
+                if (bc.hour() > 15 || (bc.hour() === 15 && bc.minute() > 30)) {
+                    outOfBusiness = true;
+                }
+            }
+
+            let note = outOfBusiness ? '(Out of business hours)' : '';
+            return `
+                                <tr>
+                                    <td>${combinedDate}</td>
+                                    <td style="background-color: ${(item.lastQuarterDifference && parseFloat(item.lastQuarterDifference.totalIncome) > 0) ? 'lightgreen' : 'red'};">
+                                        ${(item.lastQuarterDifference && item.lastQuarterDifference.totalIncome) || ''}
+                                    </td>
+                                    <td style="background-color: ${(item.lastQuarterDifference && parseFloat(item.lastQuarterDifference.totalExpense) > 0) ? 'lightgreen' : 'red'};">
+                                        ${(item.lastQuarterDifference && item.lastQuarterDifference.totalExpense) || ''}
+                                    </td>
+                                    <td style="background-color: ${(item.lastQuarterDifference && parseFloat(item.lastQuarterDifference.profitBeforeTax) > 0) ? 'lightgreen' : 'red'};">
+                                        ${(item.lastQuarterDifference && item.lastQuarterDifference.profitBeforeTax) || ''}
+                                    </td>
+                                    <td style="background-color: ${(item.lastQuarterDifference && parseFloat(item.lastQuarterDifference.profitForTheQuarter) > 0) ? 'lightgreen' : 'red'};">
+                                        ${(item.lastQuarterDifference && item.lastQuarterDifference.profitForTheQuarter) || ''}
+                                    </td>
+                                       <td style="background-color: ${(item.lastQuarterDifference && parseFloat(item.lastQuarterDifference.eps) > 0) ? 'lightgreen' : 'red'};">
+                                        ${(item.lastQuarterDifference && item.lastQuarterDifference.eps) || ''}
+                                    </td>
+
+                                    <td style="background-color: ${(item.lastQuarterDifference && parseFloat(item.lastQuarterDifference.compresiveIncome) > 0) ? 'lightgreen' : 'red'};">
+                                        ${(item.lastQuarterDifference && item.lastQuarterDifference.compresiveIncome) || ''}
+                                    </td>
+
+                                    ${item.lastQuarterDifference &&
+                item.lastQuarterDifference.npa &&
+                !isNaN(parseFloat(item.lastQuarterDifference.npa)) &&
+                item.lastQuarterDifference.npa.trim() !== ''
+                }
+                                </tr>
+                                  <tr>
+                                    <td>${'YOY'}</td>
+                                    <td style="background-color: ${(item.lastYearQuarterDifference && parseFloat(item.lastYearQuarterDifference.totalIncome) > 0) ? 'lightgreen' : 'red'};">
+                                        ${(item.lastYearQuarterDifference && item.lastYearQuarterDifference.totalIncome) || ''}
+                                    </td>
+                                    <td style="background-color: ${(item.lastYearQuarterDifference && parseFloat(item.lastYearQuarterDifference.totalExpense) > 0) ? 'lightgreen' : 'red'};">
+                                        ${(item.lastYearQuarterDifference && item.lastYearQuarterDifference.totalExpense) || ''}
+                                    </td>
+                                    <td style="background-color: ${(item.lastYearQuarterDifference && parseFloat(item.lastYearQuarterDifference.profitBeforeTax) > 0) ? 'lightgreen' : 'red'};">
+                                        ${(item.lastYearQuarterDifference && item.lastYearQuarterDifference.profitBeforeTax) || ''}
+                                    </td>
+                                    <td style="background-color: ${(item.lastYearQuarterDifference && parseFloat(item.lastYearQuarterDifference.profitForTheQuarter) > 0) ? 'lightgreen' : 'red'};">
+                                        ${(item.lastYearQuarterDifference && item.lastYearQuarterDifference.profitForTheQuarter) || ''}
+                                    </td>
+
+                                    <td style="background-color: ${(item.lastYearQuarterDifference && parseFloat(item.lastYearQuarterDifference.eps) > 0) ? 'lightgreen' : 'red'};">
+                                        ${(item.lastYearQuarterDifference && item.lastYearQuarterDifference.eps) || ''}
+                                    </td>
+                                    <td style="background-color: ${(item.lastYearQuarterDifference && parseFloat(item.lastYearQuarterDifference.compresiveIncome) > 0) ? 'lightgreen' : 'red'};">
+                                        ${(item.lastYearQuarterDifference && item.lastYearQuarterDifference.compresiveIncome) || ''}
+                                    </td>
+                                    ${(
+                    item.lastYearQuarterDifference &&
+                    item.lastYearQuarterDifference.npa &&
+                    !isNaN(parseFloat(item.lastYearQuarterDifference.npa)) &&
+                    item.lastYearQuarterDifference.npa.trim() !== ''
+                )
+                    ? `<td style="background-color: ${parseFloat(item.lastYearQuarterDifference.npa) > 0 ? 'lightgreen' : 'red'};">
+                                             ${item.lastYearQuarterDifference.npa}
+                                           </td>`
+                    : ''
+                }
+                                </tr>
+                                `;
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            let mainAccordion = document.getElementById('mainAccordion');
+            if (mainAccordion) {
+                new bootstrap.Accordion(mainAccordion, {});
+            }
+        });
+
+        function getXbrlData(item, url) {
+            let jsonURL = "https://www.nseindia.com/api/corporates-financial-results-data?index=equities&params=";
+            jsonURL += item.params + "&seq_id=" + item.seqNumber + "&industry=-&frOldNewFlag=N&ind=" + item.reInd + "&format=New";
+
+            let encodedUrl = encodeURIComponent(jsonURL);
+            let encodedCookiesURL = encodeURIComponent(cookiesURL);
+            let url2 = "/api/GetNSEData?url=" + encodedUrl + "&cookiesURL=" + encodedCookiesURL + "&isCache=true";
+
+            if (!item.totalIncome) {
+                return $.get(url2, x => {
+                    let jsonData2 = (typeof x === 'string') ? JSON.parse(x) : x;
+                    item.totalIncome = jsonData2.resultsData2.re_total_inc;
+                    if (!jsonData2.resultsData2.re_total_inc)
+                        item.totalIncome = jsonData2.resultsData2.re_tot_inc;
+                    item.totalExpense = jsonData2.resultsData2.re_oth_tot_exp;
+                    if (!jsonData2.resultsData2.re_oth_tot_exp)
+                        item.totalExpense = jsonData2.resultsData2.re_tot_exp_exc_pro_cont;
+                    item.profitBeforeTax = jsonData2.resultsData2.re_pro_loss_bef_tax;
+                    item.profitForTheQuarter = jsonData2.resultsData2.re_con_pro_loss;
+                    item.compresiveIncome = jsonData2.resultsData2.re_tot_cmpr_incm;
+                    item.eps = jsonData2.resultsData2.re_bsc_eps_bfr_exi;
+                    item.npa = jsonData2.resultsData2.re_per_grs_npa;
+                });
+            }
+        }
+
+
+
+        function onLoadRender() {
+            loadDropdown();
+            var urlList = '/api/GetInstrumentsBlank';
+            fetch(urlList)
+                .then(response => response.json())
+                .then(async data => {
+                    instrumentList = data;
+                    let symbol = "NIFTY BANK";
+                    let toDate = '2020-01-01';
+                    let fromDate = moment(new Date()).format("YYYY-MM-DD");
+                    niftyData.push(...await getKiteData(toDate, fromDate, symbol));
+                    toDate = '2016-01-01';
+                    fromDate = '2019-12-31';
+                    niftyData.push(...await getKiteData(toDate, fromDate, symbol));
+
+                    symbol = "NIFTY 50";
+                    toDate = '2020-01-01';
+                    fromDate = moment(new Date()).format("YYYY-MM-DD");
+                    niftyBankData.push(...await getKiteData(toDate, fromDate, symbol));
+
+                    toDate = '2016-01-01';
+                    fromDate = '2019-12-31';
+                    niftyBankData.push(...await getKiteData(toDate, fromDate, symbol));
+                })
+                .catch(error => console.error(error));
+
+        }
+
+        function getKiteData(toDate, fromDate, symbol) {
+            // Look up the instrument by symbol
+            const instrument = instrumentList.find(c => c.tradingsymbol === symbol);
+            if (!instrument) {
+                return Promise.reject("Instrument for symbol " + symbol + " not found.");
+            }
+            const instrumentId = instrument.instrument_token;
+
+            // Retrieve token from cookies
+            const tokenCookie = document.cookie.split('; ').find(row => row.startsWith('KTToken='));
+            if (!tokenCookie) {
+                return Promise.reject("KTToken not found in cookies.");
+            }
+            const token = tokenCookie.substring(8);
+
+            // Build the request URL
+            const baseUrl = "/api/GetKiteData";
+            const queryParams = `?tokenMain=${encodeURIComponent(token)}&instrumentToken=${encodeURIComponent(instrumentId)}&fromDate=${encodeURIComponent(toDate)}&toDate=${encodeURIComponent(fromDate)}&interval=day`;
+            const url = baseUrl + queryParams;
+
+            // Fetch and return the reversed data
+            return fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    return data.data.candles.slice().reverse();
+                })
+                .catch(error => {
+                    console.log("Error fetching kite data:", error);
+                    throw error;
+                });
+        }
+
+        function initAccordion() {
+            var acc = document.getElementsByClassName("accordion");
+            for (var i = 0; i < acc.length; i++) {
+                acc[i].addEventListener("click", function () {
+                    this.classList.toggle("active");
+                    var panel = this.nextElementSibling;
+                    panel.style.display = (panel.style.display === "block") ? "none" : "block";
+                });
+            }
+        }
+        function openTab(evt, tabId) {
+            var tabContents = evt.target.closest('.panel').querySelectorAll('.tab-content');
+            for (var i = 0; i < tabContents.length; i++) {
+                tabContents[i].classList.remove('active');
+            }
+            var tabBtns = evt.target.closest('.panel').querySelectorAll('.tab-btn');
+            for (var j = 0; j < tabBtns.length; j++) {
+                tabBtns[j].classList.remove('active');
+            }
+            document.getElementById(tabId).classList.add('active');
+            evt.target.classList.add('active');
+        }
+
+        function getNewsForThatday(evt, tabId, itemid, uniqueId) {
+            openTab(evt, tabId);
+            let toDate = moment(new Date()).format("DD-mm-YYYY");
+            var item = slogNameDataTotalList.find(p => p.id === itemid);
+
+            //https://www.nseindia.com/api/corporate-announcements?index=equities&from_date=01-01-2010&to_date=07-07-2025&symbol=ASIANPAINT&issuer=
+            //https://www.nseindia.com/
+            var nseURL = "https://www.nseindia.com/api/corporate-announcements?index=equities&";
+            nseURL = nseURL + "from_date=01-01-2010&to_date=" + toDate + "&symbol=" + item.symbol + "&issuer=";
+
+            console.log(nseURL);
+            var encodedUrl = encodeURIComponent(nseURL);
+            var newCookiesURL = "https://www.nseindia.com/";
+            var encodedCookiesURL = encodeURIComponent(newCookiesURL);
+            var url2 = "/api/GetNSEData?url=" + encodedUrl + "&cookiesURL=" + encodedCookiesURL + "&isCache=false";
+            $.get(url2, x => {
+                var requestData = (typeof x === 'string') ? JSON.parse(x) : x;
+                debugger;
+            });
+        }
+
+        function getLastFifteenDaysKite(evt, tabId, itemid, uniqueId) {
+            if (evt)
+                openTab(evt, tabId);
+
+            var item = slogNameDataTotalList.find(p => p.id === itemid);
+            var instrumentId = instrumentList.find(c => c.tradingsymbol === item.symbol)?.instrument_token;
+            let token = document.cookie.split('; ').find(row => row.startsWith('KTToken=')).substring(8);
+            let fromDate = moment(item.broadCastDate).add(5, 'days').format("YYYY-MM-DD");
+            let toDate = moment(item.broadCastDate).subtract(370, 'days').format("YYYY-MM-DD");
+            const baseUrl = "/api/GetKiteData";
+            const queryParams = `?tokenMain=${encodeURIComponent(token)}&instrumentToken=${encodeURIComponent(instrumentId)}&fromDate=${encodeURIComponent(toDate)}&toDate=${encodeURIComponent(fromDate)}&interval=day`;
+            let url = baseUrl + queryParams;
+            let encodedUrl = url; // Parameters already encoded
+            var otherDivId = 'Consolidated' + uniqueId;
+            fetch(encodedUrl)
+                .then(response => response.json())
+                .then(data => {
+                    debugger;
+                    var originalData = data.data.candles.slice();
+                    const tabContents = document.getElementById(`LastFifteenDayKite${uniqueId}`);
+                    // Reverse the data array so that newest entries come first
+                    let reversedData = originalData.slice().reverse().slice(0, 20);
+                    var originalData2 = data.data.candles.filter(p => moment(p[0]).isBefore(moment(fromDate))).slice();
+
+                    if (!document.getElementById(otherDivId).querySelector('.performance-data')) {
+
+                        // Calculate performance from originalData
+                        var originalNinetyDays = getLast90DaysPerformance(originalData2);
+                        var originalYearsPerformance = getLast365DaysPerformance(originalData2);
+                        var originalTwentyDaysPerformance = getLastTwentyDaysPerformance(originalData2, 20);
+
+                        // Calculate performance from niftyData (filtered by fromDate)
+                        var niftyDataold = niftyData.filter(p => p[0] <= fromDate).reverse();
+                        var niftyNinetyDays = getLast90DaysPerformance(niftyDataold);
+                        var niftyYearsPerformance = getLast365DaysPerformance(niftyDataold);
+                        var niftyTwentyDaysPerformance = getLastTwentyDaysPerformance(niftyDataold, 20);
+
+                        // Calculate performance from niftyBankData (filtered by fromDate)
+                        var niftyBankDataold = niftyBankData.filter(p => p[0] <= fromDate).reverse();
+                        var niftyBankNinetyDays = getLast90DaysPerformance(niftyBankDataold);
+                        var niftyBankYearsPerformance = getLast365DaysPerformance(niftyBankDataold);
+                        var niftyBankTwentyDaysPerformance = getLastTwentyDaysPerformance(niftyBankDataold, 20);
+
+                        // Build the performance summary with all variable data
+                        var performanceHtml = `
+                                                    <div class="performance-data">
+                                                        <h5 class="mb-3">Performance Summary</h5>
+                                                        <div class="row">
+                                                            <div class="col-md-4 text-center">
+                                                                <p><strong>Original Data - Last 20 Days</strong></p>
+                                                                <p>${originalTwentyDaysPerformance}</p>
+                                                            </div>
+                                                            <div class="col-md-4 text-center">
+                                                                <p><strong>Original Data - Last 90 Days</strong></p>
+                                                                <p>${originalNinetyDays}</p>
+                                                            </div>
+                                                            <div class="col-md-4 text-center">
+                                                                <p><strong>Original Data - Last 365 Days</strong></p>
+                                                                <p>${originalYearsPerformance}</p>
+                                                            </div>
+                                                        </div>
+                                                        <hr/>
+                                                        <div class="row">
+                                                            <div class="col-md-4 text-center">
+                                                                <p><strong>Nifty Data - Last 20 Days</strong></p>
+                                                                <p>${niftyTwentyDaysPerformance}</p>
+                                                            </div>
+                                                            <div class="col-md-4 text-center">
+                                                                <p><strong>Nifty Data - Last 90 Days</strong></p>
+                                                                <p>${niftyNinetyDays}</p>
+                                                            </div>
+                                                            <div class="col-md-4 text-center">
+                                                                <p><strong>Nifty Data - Last 365 Days</strong></p>
+                                                                <p>${niftyYearsPerformance}</p>
+                                                            </div>
+                                                        </div>
+                                                        <hr/>
+                                                        <div class="row">
+                                                            <div class="col-md-4 text-center">
+                                                                <p><strong>Nifty Bank Data - Last 20 Days</strong></p>
+                                                                <p>${niftyBankTwentyDaysPerformance}</p>
+                                                            </div>
+                                                            <div class="col-md-4 text-center">
+                                                                <p><strong>Nifty Bank Data - Last 90 Days</strong></p>
+                                                                <p>${niftyBankNinetyDays}</p>
+                                                            </div>
+                                                            <div class="col-md-4 text-center">
+                                                                <p><strong>Nifty Bank Data - Last 365 Days</strong></p>
+                                                                <p>${niftyBankYearsPerformance}</p>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                `;
+                        document.getElementById(otherDivId).insertAdjacentHTML("beforeend", performanceHtml);
+                    }
+
+
+                    // Calculate last 90 days performance using the formula: (latestClose - close90DaysAgo) / close90DaysAgo
+                    var tableData = "<table class='table table-striped table-bordered'><thead><tr><th>Datetime</th><th>Open</th><th>High</th><th>Difference</th><th>Low</th><th>Close</th></tr></thead><tbody>";
+                    reversedData.forEach((m, index) => {
+                        let formattedDate = moment(m[0]).format("DD-MMM-YYYY");
+                        // Calculate difference: current close minus previous day's close
+                        // In reversedData, the next index (index+1) is the previous day chronologically.
+                        let diff = "";
+                        if (index < reversedData.length - 1) {
+                            diff = (parseFloat(m[4]) - parseFloat(reversedData[index + 1][4])).toFixed(2);
+                        }
+
+                        // Determine text color: green for positive change, red for negative change
+                        let diffColor = "";
+                        if (diff !== "") {
+                            let diffNum = parseFloat(diff);
+                            diffColor = diffNum >= 0 ? "green" : "red";
+                        }
+
+                        tableData += "<tr>";
+                        tableData += "<td>" + formattedDate + "</td>";
+                        tableData += "<td>" + m[1] + "</td>";
+                        tableData += "<td>" + m[2] + "</td>";
+                        tableData += "<td style='color:" + diffColor + "'>" + diff + "</td>";
+                        tableData += "<td>" + m[3] + "</td>";
+                        tableData += "<td>" + m[4] + "</td>";
+                        tableData += "</tr>";
+                    });
+                    tableData += "</tbody></table>";
+                    tabContents.innerHTML = tableData;
+                    console.log("Last 15 days data:", data);
+                    // Handle the data and update the UI as needed
+                })
+                .catch(error => {
+                    console.error("Error fetching last 15 days data:", error);
+                });
+        }
+
+
+        function getLast90DaysPerformance(originalData) {
+            let last90DaysPerformance = "";
+            if (!Array.isArray(originalData) || originalData.length === 0) {
+                return "Insufficient data";
+            }
+            const latestTick = originalData[originalData.length - 1];
+            const latestClose = latestTick[2];
+            const latestDate = moment(latestTick[0]);
+            const targetDate = latestDate.clone().subtract(90, "days");
+
+            // Find the last tick whose date is on or before the target date
+            const ticksBeforeTarget = originalData.filter(tick => moment(tick[0]).isSameOrBefore(targetDate));
+
+            if (ticksBeforeTarget.length > 0) {
+                const tickFor90DaysAgo = ticksBeforeTarget[ticksBeforeTarget.length - 1];
+                const close90DaysAgo = tickFor90DaysAgo[2];
+                last90DaysPerformance = (((parseFloat(latestClose) - parseFloat(close90DaysAgo)) / parseFloat(close90DaysAgo)) * 100).toFixed(2) + '%';
+            } else {
+                last90DaysPerformance = "Insufficient data";
+            }
+            return last90DaysPerformance;
+        }
+
+        function getLast365DaysPerformance(originalData) {
+            let last365DaysPerformance = "";
+            if (!Array.isArray(originalData) || originalData.length === 0) {
+                return "Insufficient data";
+            }
+            const latestTick = originalData[originalData.length - 1];
+            const latestClose = latestTick[2];
+            const latestDate = moment(latestTick[0]);
+            const targetDate = latestDate.clone().subtract(365, "days");
+
+            // Find the last tick whose date is on or before the target date
+            const ticksBeforeTarget = originalData.filter(tick => moment(tick[0]).isSameOrBefore(targetDate));
+
+            if (ticksBeforeTarget.length > 0) {
+                const tickFor365DaysAgo = ticksBeforeTarget[ticksBeforeTarget.length - 1];
+                const close365DaysAgo = tickFor365DaysAgo[2];
+                last365DaysPerformance = (((parseFloat(latestClose) - parseFloat(close365DaysAgo)) / parseFloat(close365DaysAgo)) * 100).toFixed(2) + '%';
+            } else {
+                last365DaysPerformance = "Insufficient data";
+            }
+            return last365DaysPerformance;
+        }
+
+        function getLastTwentyDaysPerformance(originalData, number) {
+            let last365DaysPerformance = "";
+            if (!Array.isArray(originalData) || originalData.length === 0) {
+                return "Insufficient data";
+            }
+            const latestTick = originalData[originalData.length - 1];
+            const latestClose = latestTick[2];
+            const latestDate = moment(latestTick[0]);
+            const targetDate = latestDate.clone().subtract(number, "days");
+
+            // Find the last tick whose date is on or before the target date
+            const ticksBeforeTarget = originalData.filter(tick => moment(tick[0]).isSameOrBefore(targetDate));
+
+            if (ticksBeforeTarget.length > 0) {
+                const tickFor365DaysAgo = ticksBeforeTarget[ticksBeforeTarget.length - 1];
+                const close365DaysAgo = tickFor365DaysAgo[2];
+                last365DaysPerformance = (((parseFloat(latestClose) - parseFloat(close365DaysAgo)) / parseFloat(close365DaysAgo)) * 100).toFixed(2) + '%';
+            } else {
+                last365DaysPerformance = "Insufficient data";
+            }
+            return last365DaysPerformance;
+        }
+
+
+        function generateUUID() {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+                const r = (typeof crypto !== 'undefined' && crypto.getRandomValues(new Uint8Array(1))[0] || Math.random() * 16) | 0;
+                const v = c === 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+
+
+        onLoadRender()
+
+        //$(document).ready(async () => {
+        //    await onLoadRender();
+        //});
+
+
+
+    </script>
+
+    <style>
+        .accordion {
+            background-color: #f2f2f2;
+            cursor: pointer;
+            padding: 10px;
+            border: 1px solid #ccc;
+            text-align: left;
+            width: 100%;
+            transition: background-color 0.3s ease;
+            color: black;
+        }
+
+            .accordion.active,
+            .accordion:hover {
+                background-color: #ddd;
+            }
+
+        .panel {
+            display: none;
+            padding: 10px;
+            background-color: #fff;
+        }
+
+        .tab-container {
+            display: flex;
+            margin-top: 5px;
+        }
+
+            .tab-container button {
+                background-color: #f9f9f9;
+                border: none;
+                padding: 8px 12px;
+                cursor: pointer;
+                margin-right: 5px;
+            }
+
+                .tab-container button.active {
+                    background-color: #ccc;
+                }
+
+        .tab-content {
+            display: none;
+            margin-top: 5px;
+        }
+
+            .tab-content.active {
+                display: block;
+            }
+    </style>

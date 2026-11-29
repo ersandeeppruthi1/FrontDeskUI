@@ -1,0 +1,234 @@
+   <div class="container">
+       <h1>Razor Pay Axis Bank File</h1>
+       <p>Upload the full Excel file. Records will be ignored if they already exist based on the payment ID.</p>
+       <p>Update PAN card and address for blank entries in the uploaded Excel file.</p>
+       <form>
+           <div class="form-group">
+               <label for="excelFile">Upload Excel File:</label>
+               <input type="file" id="excelFile" accept=".xlsx, .xls" class="form-control-file" onchange="handleFileUpload(event)">
+           </div>
+           <div class="mb-3"></div>
+           <button type="button" class="btn btn-primary" id="submitRecords" onclick="submitRecordsClick()" disabled>Submit Records</button>
+           <button type="button" class="btn btn-primary" id="UpdateDetails" onclick="UpdateDetailsClick()" disabled>Update Details</button>
+           <div class="mb-3"></div>
+
+       </form>
+       <div id="tableContainer"></div>
+       <div id="loader" class="text-primary my-3"></div>
+   </div>
+
+   <script>
+       let contactMap = {};
+       let tableData = [];
+       let existingUniqueKeys = [];
+       let bankTransactionTypeRule = [];
+
+
+       async function onLoadRender() {
+           contactMap = await DBHandler.fetchEntityRecord("labcontact", "bankname,phonenumber, pancard, address,name", "bankname!=''", true)
+           const existingRecords = await DBHandler.fetchEntityRecord('sbsdaxisbankstatement', 'uniquekey', '', false);
+           bankTransactionTypeRule = await DBHandler.fetchEntityRecord('sbsdbanktransactiontype', 'crdr,name,rules,id', '', false);
+
+           existingUniqueKeys = new Set(existingRecords.map(record => record.uniquekey));
+           document.getElementById('submitRecords').disabled = false;
+           document.getElementById('UpdateDetails').disabled = false;
+
+       }
+
+       function handleFileUpload(event) {
+           const file = event.target.files[0];
+           if (!file) return;
+
+           const reader = new FileReader();
+           reader.onload = function (e) {
+               const data = new Uint8Array(e.target.result);
+               const workbook = XLSX.read(data, { type: 'array' });
+               const sheetName = workbook.SheetNames[0];
+               const sheet = workbook.Sheets[sheetName];
+               const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+               const headerRowIndex = 13;
+               const headers = jsonData[headerRowIndex].concat(["Name", "PAN Card", "Mobile Number", "Address", "Transaction Type"]);
+
+               tableData = jsonData.slice(headerRowIndex + 1).filter(row => row[1]?.trim());
+               tableData.forEach(row => {
+                   // Parse and format the Tran Date and Value Date
+                   const tranDateIndex = 1; // Assuming column index 2 for Tran Date
+                   const valueDateIndex = 2; // Assuming column index 3 for Value Date
+                   row[tranDateIndex] = formatDate(row[tranDateIndex]);
+                   row[valueDateIndex] = formatDate(row[valueDateIndex]);
+
+                   const particulars = row[4];
+                   if (row[6] === "CR") {
+                       for (const p of Object.values(contactMap)) {
+                           if (particulars.includes(p.bankname)) {
+                               debugger;
+                               row[headers.indexOf("PAN Card")] = p.pancard;
+                               row[headers.indexOf("Name")] = p.name;
+                               row[headers.indexOf("Mobile Number")] = p.phonenumber;
+                               row[headers.indexOf("Address")] = p.address;
+                               row[headers.indexOf("Transaction Type")] = "49e92aee-8d3a-457c-af95-e1658c54e4ff";
+                               break;
+                           }
+                       }
+                   }
+                   while (row.length < headers.length) {
+                       row.push('');
+                   }
+               });
+
+               renderTable(headers, tableData);
+           };
+
+           reader.readAsArrayBuffer(file);
+       }
+
+
+       function formatDate(dateString) {
+           if (!dateString) return null; // Return null for invalid dates
+           const parsedDate = moment(dateString, ["DD-MM-YYYY", "YYYY-MM-DD", "MM-DD-YYYY"], true); // Parse date strictly
+           return parsedDate.isValid() ? parsedDate.format("YYYY-MM-DD") : null; // Format for the database
+       }
+
+       function renderTable(headers, data) {
+           const tableContainer = document.getElementById('tableContainer');
+           tableContainer.innerHTML = '';
+
+           if (data.length === 0) {
+               tableContainer.innerHTML = '<p>No data found in the uploaded file.</p>';
+               return;
+           }
+
+           const table = document.createElement('table');
+           table.classList.add('table', 'table-bordered', 'table-striped');
+
+           const thead = document.createElement('thead');
+           const tbody = document.createElement('tbody');
+
+           const headerRow = document.createElement('tr');
+           const serialHeader = document.createElement('th');
+           serialHeader.textContent = 'S.No';
+           headerRow.appendChild(serialHeader);
+
+           headers.forEach(header => {
+               const th = document.createElement('th');
+               th.textContent = header;
+               headerRow.appendChild(th);
+           });
+           thead.appendChild(headerRow);
+
+           const totalRows = data.length;
+           data.forEach((row, index) => {
+               const tr = document.createElement('tr');
+               const serialCell = document.createElement('td');
+               serialCell.textContent = totalRows - index; // Reverse serial number
+               tr.appendChild(serialCell);
+
+               row.forEach(cell => {
+                   const td = document.createElement('td');
+                   td.textContent = cell || '';
+                   tr.appendChild(td);
+               });
+
+               tbody.appendChild(tr);
+           });
+
+           table.appendChild(thead);
+           table.appendChild(tbody);
+           tableContainer.appendChild(table);
+       }
+
+       async function submitRecordsClick() {
+           if (!tableData.length) {
+               alert('No data to submit. Please upload a file first.');
+               return;
+           }
+
+           const recordsToSubmit = tableData.map((row, index) => {
+               const uniquekey = `${row[2]}|${row[3]}|${row[4]}|${parseFloat(row[5] || 0)}|${parseFloat(row[7] || 0)}`;
+               if (existingUniqueKeys.has(uniquekey)) return null;
+
+               // Parse and format dates
+               const tranDate = formatDate(row[1]);
+               const valueDate = formatDate(row[2]);
+
+               if (!tranDate || !valueDate) {
+                   console.warn(`Skipping record due to invalid dates:`, row);
+                   return null;
+               }
+
+               return {
+                   trandate: tranDate, // Formatted Tran Date
+                   valuedate: valueDate, // Formatted Value Date
+                   transactionparticulars: row[4],
+                   amount: parseFloat(row[5] || 0),
+                   balance: parseFloat(row[7] || 0),
+                   drcr: row[6],
+                   branchname: row[8],
+                   pancard: row[10],
+                   mobilenumber: row[11],
+                   contactname: row[9],
+                   address: row[12],
+                   banktransactiontype: row[13],
+                   uniquekey
+               };
+           }).filter(record => record);
+
+           for (const record of recordsToSubmit) {
+               await DBHandler.submitRecordData('sbsdaxisbankstatement', record);
+           }
+
+           alert('Records submitted successfully!');
+       }
+
+       async function UpdateDetailsClick() {
+           try {
+               const data = await DBHandler.fetchEntityRecord("sbsdaxisbankstatement", "drcr,transactionparticulars,id", "banktransactiontype =''", true);
+               debugger;
+
+               for (const record of data) {
+                   // Match rules from bankTransactionTypeRule
+                   for (const rule of bankTransactionTypeRule) {
+                       const rules = rule.rules;
+                       const splitrule = rules.split("\n"); // Corrected spelling from 'spli' to 'split'
+
+                       if (rule.crdr === record.drcr) {
+                           if (splitrule.some(ruleItem => record.transactionparticulars.toLowerCase().trim().includes(ruleItem.toLowerCase().trim()))) {
+                               const formdata = {
+                                   banktransactiontype: rule.id
+                               };
+                               await DBHandler.submitRecordData('sbsdaxisbankstatement', formdata, record.id);
+                               break;
+                           }
+                       }
+                   }
+
+                   // Additional check for "CR" and contactMap
+                   if (record.drcr === "CR") {
+                       for (const p of Object.values(contactMap)) {
+                           if (record.transactionparticulars.includes(p.bankname)) {
+                               const formdata = {
+                                   banktransactiontype: "49e92aee-8d3a-457c-af95-e1658c54e4ff"
+                               };
+
+                               await DBHandler.submitRecordData('sbsdaxisbankstatement', formdata, record.id);
+                               break;
+                           }
+                       }
+                   }
+               }
+
+               alert("Details updated successfully!");
+           } catch (error) {
+               console.error("Error updating details:", error);
+               alert("An error occurred while updating details. Please try again.");
+           }
+       }
+
+
+       //onLoadRender();
+
+       $(document).ready(async () => {
+           onLoadRender();
+       });
+   </script>
