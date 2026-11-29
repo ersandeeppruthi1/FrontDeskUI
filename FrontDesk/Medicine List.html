@@ -1,4 +1,4 @@
-    <div class="container2">
+  <div class="container2">
         <div id="stockItemGrid"></div>
     </div>
 
@@ -26,13 +26,31 @@
                                 <label>Category <span style="color:red">*</span></label>
                                 <select id="category" class="form-control">
                                     <option value="Medicine">Medicine</option>
+                                    <option value="Eye">Eye</option>
                                 </select>
                             </div>
                         </div>
 
                         <div class="row mt-2">
+                            <div class="col-md-4">
+                                <label>Strips per Box</label>
+                                <input id="stripsperbox" type="number" min="1" step="1" class="form-control" oninput="updateTabletsPerBox()" />
+                            </div>
+
+                            <div class="col-md-4">
+                                <label>Tablets per Strip</label>
+                                <input id="tabletsperstrip" type="number" min="1" step="1" class="form-control" oninput="updateTabletsPerBox()" />
+                            </div>
+
+                            <div class="col-md-4">
+                                <label>Tablets per Box</label>
+                                <input id="tabletsperbox" class="form-control" readonly />
+                            </div>
+                        </div>
+
+                        <div class="row mt-2">
                             <div class="col-md-6">
-                                <label>Stock Quantity</label>
+                                <label>Opening Stock (Tablets)</label>
                                 <input id="itemstock" type="number" step="0.01" class="form-control" />
                             </div>
                         </div>
@@ -41,7 +59,8 @@
                 </div>
 
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-primary" onclick="saveStockItem()">Save Item</button>
+                    <button type="button" class="btn btn-primary" onclick="saveStockItem(false, this)">Save Item</button>
+                    <button type="button" class="btn btn-outline-primary" onclick="saveStockItem(true, this)">Save &amp; New</button>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
                 </div>
 
@@ -61,9 +80,13 @@
             { field: 'srno', headerText: 'S.No.', textAlign: 'Right', width: 80 },
             { field: 'name', headerText: 'Item Name', width: 200 },
             { field: 'category', headerText: 'Category', width: 150 },
-            { field: 'itemstock', headerText: 'Stock Qty', width: 120, textAlign: 'Right' },
-            { field: 'isactive', headerText: 'Active', width: 100 },
+            { field: 'stripsperbox', headerText: 'Strips / Box', width: 110, textAlign: 'Right' },
+            { field: 'tabletsperstrip', headerText: 'Tablets / Strip', width: 130, textAlign: 'Right' },
+            { field: 'tabletsperbox', headerText: 'Tablets / Box', width: 120, textAlign: 'Right' },
+            { field: 'itemstock', headerText: 'Opening Stock (Tablets)', width: 170, textAlign: 'Right' },
+            { field: 'isactive', headerText: 'Active', width: 100, visible: false },
             { field: 'createdon', headerText: 'Created On', type: 'date', format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' }, width: 160, visible: false },
+            { field: 'modifiedon', headerText: 'Modified On', type: 'date', format: { type: 'dateTime', format: 'dd/MMM/yyyy hh:mm' }, width: 160 },
             { field: 'id', visible: false }
         ];
 
@@ -152,8 +175,8 @@ debugger;
             const items = await DBHandler.fetchEntityRecords(
                 'frontdeskstockitem',
                 'frontdeskstockitem.*',
-                'frontdeskstockitem.createdon',
-                'desc',
+                'frontdeskstockitem.name',
+                'asc',
                 '',
                 true,
                 0,
@@ -169,13 +192,23 @@ debugger;
                 srno: sr++,
                 name: i.name,
                 category: i.category,
+                stripsperbox: i.stripsperbox,
+                tabletsperstrip: i.tabletsperstrip,
+                tabletsperbox: (i.stripsperbox || 0) * (i.tabletsperstrip || 0) || null,
                 itemstock: i.itemstock,
                 isactive: i.isactive == 1 ? "Yes" : "No",
-                createdon: normalizeDate(i.createdon)
+                createdon: normalizeDate(i.createdon),
+                modifiedon: normalizeDate(i.modifiedon)
             }));
 
             grid.dataSource = rows;
             grid.refresh();
+        }
+
+        function updateTabletsPerBox() {
+            const strips = parseInt(document.getElementById('stripsperbox').value) || 0;
+            const tablets = parseInt(document.getElementById('tabletsperstrip').value) || 0;
+            document.getElementById('tabletsperbox').value = strips && tablets ? strips * tablets : '';
         }
 
         function openStockModal() {
@@ -196,19 +229,24 @@ debugger;
 
             document.getElementById('name').value = record.name;
             document.getElementById('category').value = record.category;
+            document.getElementById('stripsperbox').value = record.stripsperbox ?? '';
+            document.getElementById('tabletsperstrip').value = record.tabletsperstrip ?? '';
             document.getElementById('itemstock').value = record.itemstock;
+            updateTabletsPerBox();
 
             document.querySelector('#stockItemModal .modal-title').innerText = "Edit Stock Item";
 
             openStockModal();
         }
 
-        async function saveStockItem() {
+        async function saveStockItem(saveAndNew, btn) {
 
             const name = document.getElementById('name').value.trim();
             const category = document.getElementById('category').value;
+            const stripsperbox = document.getElementById('stripsperbox').value;
+            const tabletsperstrip = document.getElementById('tabletsperstrip').value;
             const itemstock = document.getElementById('itemstock').value;
-            const btn = event.target;
+            const buttonText = btn.innerText;
 
             if (!name) return alert("Please enter item name");
             if (!category) return alert("Please select category");
@@ -221,12 +259,16 @@ debugger;
                 await DBHandler.submitRecordData('frontdeskstockitem', {
                     name,
                     category,
+                    stripsperbox,
+                    tabletsperstrip,
                     itemstock,
                 }, editingId, false);
 
-                bootstrap.Modal.getInstance(
-                    document.getElementById('stockItemModal')
-                ).hide();
+                if (!saveAndNew) {
+                    bootstrap.Modal.getInstance(
+                        document.getElementById('stockItemModal')
+                    ).hide();
+                }
 
                 editingId = null;
                 document.querySelector('#stockItemModal .modal-title').innerText = "Add Stock Item";
@@ -239,7 +281,7 @@ debugger;
                 alert("Failed to save stock item");
             } finally {
                 btn.disabled = false;
-                btn.innerText = "Save Item";
+                btn.innerText = buttonText;
             }
         }
 
@@ -271,3 +313,8 @@ debugger;
         });
 
     </script>
+<style>
+    #stockItemGrid_toolbarItems {
+        height: 10px !important;
+    }
+</style>
