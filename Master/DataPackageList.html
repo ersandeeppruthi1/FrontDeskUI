@@ -399,9 +399,10 @@
                     ''
                 );
 
-                entityDataMap[entity.name] = {
+                entityDataMap[entity.physicalname] = {
                     entityId: entityId,
-                    entityName: entity.name,
+                    entityName: entity.physicalname,
+                    displayName: entity.name,
                     recordCount: data ? data.length : 0,
                     records: data || []
                 };

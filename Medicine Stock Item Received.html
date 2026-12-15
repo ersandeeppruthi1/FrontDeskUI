@@ -1,0 +1,287 @@
+<div class="container-fluid receive-page">
+
+    <div class="card mb-3">
+        <div class="card-header fw-bold">Receive Medicine Stock</div>
+        <div class="card-body">
+            <div class="row g-2">
+                <div class="col-6 col-md-3">
+                    <label class="form-label">Bill Date <span class="text-danger">*</span></label>
+                    <input type="date" id="billDate" class="form-control" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label">Bill No.</label>
+                    <input type="text" id="billNo" class="form-control" />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label">Supplier</label>
+                    <input type="text" id="supplier" class="form-control" />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="mb-0">Items</h6>
+        <button type="button" class="btn btn-outline-primary btn-sm" onclick="addLine()">+ Add Item</button>
+    </div>
+
+    <div id="lines"></div>
+
+    <div class="receive-footer">
+        <div>
+            <div class="small text-muted"><span id="itemCount">0</span> item(s)</div>
+            <div class="fw-bold">Total tablets: <span id="grandTotal">0</span></div>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-secondary" onclick="resetPage()">Clear</button>
+            <button type="button" class="btn btn-primary" id="btnSave" onclick="saveReceipt()">Save Bill</button>
+        </div>
+    </div>
+</div>
+
+<script>
+
+    let medicines = [];
+    let lineSeq = 0;
+
+    async function loadMedicines() {
+        const items = await DBHandler.fetchEntityRecords(
+            'frontdeskstockitem',
+            'frontdeskstockitem.*',
+            'frontdeskstockitem.name',
+            'asc',
+            '',
+            true,
+            0,
+            ''
+        );
+        medicines = items || [];
+    }
+
+    function esc(v) {
+        return $('<div>').text(v ?? '').html();
+    }
+
+    function num(v) {
+        return parseFloat(v) || 0;
+    }
+
+    function findMedicine(id) {
+        return medicines.find(m => m.id == id);
+    }
+
+    function addLine() {
+        const id = ++lineSeq;
+        const options = medicines.map(m =>
+            `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.category)})</option>`).join('');
+
+        $('#lines').prepend(`
+            <div class="card mb-2 line-card" data-line="${id}">
+                <div class="card-body p-2">
+                    <div class="d-flex gap-2 mb-2">
+                        <select class="form-control l-item">
+                            <option value="">Select item</option>${options}
+                        </select>
+                        <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeLine(${id})">&times;</button>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-4">
+                            <label class="form-label small mb-0">Boxes</label>
+                            <input type="number" min="0" step="any" inputmode="decimal" class="form-control l-box" oninput="syncLine(${id}, 'box')" />
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small mb-0">Strips</label>
+                            <input type="number" min="0" step="any" inputmode="decimal" class="form-control l-strip" oninput="syncLine(${id}, 'strip')" />
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small mb-0">Tablets</label>
+                            <input type="number" min="0" step="any" inputmode="decimal" class="form-control l-tab" oninput="syncLine(${id}, 'tab')" />
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label small mb-0">Expiry</label>
+                            <input type="date" class="form-control l-expiry" />
+                        </div>
+                    </div>
+                    <div class="small mt-2">Total tablets: <b class="l-total">0</b></div>
+                </div>
+            </div>`);
+
+        lineEl(id).find('.l-item')
+            .select2({ width: '100%', placeholder: 'Select item' })
+            .on('change', () => onItemChange(id));
+        updateSummary();
+    }
+
+    function lineEl(id) {
+        return $(`.line-card[data-line="${id}"]`);
+    }
+
+    function removeLine(id) {
+        lineEl(id).remove();
+        updateSummary();
+    }
+
+    function onItemChange(id) {
+        const el = lineEl(id);
+        syncLine(id, el.data('src') || 'tab');
+    }
+
+    function round(v) {
+        return Math.round(v * 100) / 100;
+    }
+
+    function getConversion(el) {
+        const m = findMedicine(el.find('.l-item').val());
+        const spb = m ? num(m.stripsperbox) : 0;
+        const tps = m ? num(m.tabletsperstrip) : 0;
+        return { m, spb, tps, tpb: spb * tps };
+    }
+
+    // Boxes, Strips and Tablets all hold the same quantity in different units; the field the user edited drives the other two.
+    function syncLine(id, src) {
+        const el = lineEl(id);
+        const { tps, tpb } = getConversion(el);
+        const field = { box: '.l-box', strip: '.l-strip', tab: '.l-tab' };
+        const raw = el.find(field[src]).val();
+        el.data('src', src);
+
+        if (raw === '') {
+            Object.keys(field).filter(k => k !== src).forEach(k => el.find(field[k]).val(''));
+        } else {
+            const v = num(raw);
+            const tablets = src === 'box' ? v * tpb : src === 'strip' ? v * tps : v;
+
+            if (src !== 'tab' && !(src === 'box' ? tpb : tps)) {
+                el.find('.l-tab').val('');
+            } else {
+                if (src !== 'tab') el.find('.l-tab').val(round(tablets));
+                if (src !== 'strip' && tps) el.find('.l-strip').val(round(tablets / tps));
+                if (src !== 'box' && tpb) el.find('.l-box').val(round(tablets / tpb));
+            }
+        }
+
+        el.find('.l-total').text(calcLine(el).tablets);
+        updateSummary();
+    }
+
+    function calcLine(el) {
+        const conv = getConversion(el);
+        const tablets = num(el.find('.l-tab').val());
+        return {
+            ...conv,
+            boxes: num(el.find('.l-box').val()),
+            strips: num(el.find('.l-strip').val()),
+            tablets
+        };
+    }
+
+    function updateSummary() {
+        let total = 0;
+        $('.line-card').each(function () { total += calcLine($(this)).tablets; });
+        $('#itemCount').text($('.line-card').length);
+        $('#grandTotal').text(total);
+    }
+
+    function collectLines() {
+        const lines = [];
+        let error = null;
+
+        $('.line-card').each(function (index) {
+            const el = $(this);
+            const c = calcLine(el);
+            const row = index + 1;
+
+            if (!c.m) { error = `Item ${row}: please select an item`; return false; }
+            if (c.tablets <= 0) { error = `Item ${row}: please enter quantity`; return false; }
+
+            lines.push({
+                ...c,
+                expiry: el.find('.l-expiry').val()
+            });
+        });
+
+        return { lines, error };
+    }
+
+    async function saveReceipt() {
+        const billDate = $('#billDate').val();
+        if (!billDate) return alert('Please select bill date');
+        if (!$('.line-card').length) return alert('Please add at least one item');
+
+        const { lines, error } = collectLines();
+        if (error) return alert(error);
+
+        const btn = $('#btnSave').prop('disabled', true).text('Saving...');
+
+        try {
+            for (const l of lines) {
+                await DBHandler.submitRecordData('frontdeskstockitemin', {
+                    stockitemid: l.m.id,
+                    stockitemname: l.m.name,
+                    billno: $('#billNo').val().trim(),
+                    suppliername: $('#supplier').val().trim(),
+                    purchasedate: billDate,
+                    boxes: l.boxes,
+                    strips: l.strips,
+                    itemstock: l.tablets,
+                    expiry: l.expiry || null
+                });
+
+                l.m.itemstock = num(l.m.itemstock) + l.tablets;
+                await DBHandler.submitRecordData('frontdeskstockitem', { itemstock: l.m.itemstock }, l.m.id, false);
+            }
+
+            showSuccessMessage('Stock received successfully!');
+            resetPage();
+        } catch (err) {
+            console.error(err);
+            alert('Something went wrong while saving. Please check the stock before retrying.');
+        } finally {
+            btn.prop('disabled', false).text('Save Bill');
+        }
+    }
+
+    function resetPage() {
+        $('#billNo, #supplier').val('');
+        $('#billDate').val(getDefaultValue('currentDate'));
+        $('#lines').empty();
+        addLine();
+    }
+
+    $(document).ready(async () => {
+        await loadMedicines();
+        resetPage();
+    });
+
+</script>
+
+<style>
+    .receive-page {
+        padding-bottom: 90px;
+    }
+
+    .receive-footer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1030;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        background: #fff;
+        border-top: 1px solid #dee2e6;
+        box-shadow: 0 -2px 6px rgba(0, 0, 0, .08);
+    }
+
+    .receive-page .line-card .select2-container {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .receive-page .form-control {
+        font-size: 16px;
+    }
+</style>
